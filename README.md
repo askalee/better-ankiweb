@@ -1,0 +1,54 @@
+# better-ankiweb
+
+**English** | [繁體中文](./README.zh-TW.md)
+
+Tampermonkey userscript that fits the [AnkiWeb](https://ankiuser.net/study) study page into the viewport, lays out image and text side by side on wide screens, and autoplays pronunciation on new cards.
+
+## Install (Tampermonkey)
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) first
+2. Click the link below to install the script:
+
+**[Install](https://www.tampermonkey.net/script_installation.php#url=https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-viewport.user.js)**
+
+Or open the raw file directly (Tampermonkey detects `.user.js` and prompts to install):
+
+```text
+https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-viewport.user.js
+```
+
+`@downloadURL` / `@updateURL` are set, so Tampermonkey will check for updates after you push a new version.
+
+## Features
+
+- Study area fills the viewport (no full-page scroll)
+- Wide screens (≥900px): image on the left, text/audio on the right
+- Narrow screens: text on top, image centered below
+- After revealing the answer, auto-scroll `#qa_box` to the bottom
+- On a new card, autoplay word audio then sentence audio
+- If the browser blocks autoplay, the first click on the page retries playback
+
+## Development
+
+```bash
+npm install
+npm test          # unit tests
+npm run build     # emit ankiweb-study-fit-viewport.user.js
+```
+
+### Layout
+
+| Path | Description |
+| --- | --- |
+| `src/` | Testable source modules |
+| `test/` | Vitest unit tests |
+| `ankiweb-study-fit-viewport.user.js` | Built artifact for Tampermonkey install/update |
+| `scripts/build.mjs` | Bundle + write UserScript header |
+
+### Publishing an update
+
+1. Bump `version` in `package.json` (required — Tampermonkey only updates when `@version` changes)
+2. Commit and push to `main`
+3. GitHub Actions runs tests, rebuilds `ankiweb-study-fit-viewport.user.js`, and commits it back if needed
+
+Local `npm run build` is still useful while developing or for pull requests (CI fails PRs when the committed artifact is stale).

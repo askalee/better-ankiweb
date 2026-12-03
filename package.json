@@ -1,0 +1,17 @@
+{
+  "name": "better-ankiweb",
+  "version": "2.9.0",
+  "description": "Tampermonkey userscript: AnkiWeb Study Fit to Viewport (RWD)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.5",
+    "jsdom": "^26.1.0",
+    "vitest": "^3.2.4"
+  }
+}

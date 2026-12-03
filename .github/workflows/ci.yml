@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Test and verify build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Require version bump when source changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            BASE_SHA="${PR_BASE_SHA}"
+          else
+            BASE_SHA="${PUSH_BEFORE_SHA}"
+          fi
+
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            echo "No meaningful base commit; skipping version-bump check."
+            exit 0
+          fi
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "Base commit ${BASE_SHA} not available; skipping version-bump check."
+            exit 0
+          fi
+
+          CHANGED="$(git diff --name-only "${BASE_SHA}" HEAD || true)"
+          if ! printf '%s\n' "${CHANGED}" | grep -Eq '^(src/|scripts/|package-lock\.json$)'; then
+            echo "No src/scripts/lockfile changes; skipping version-bump check."
+            exit 0
+          fi
+
+          OLD_VERSION="$(git show "${BASE_SHA}:package.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>console.log(JSON.parse(s).version))')"
+          NEW_VERSION="$(node -p 'require("./package.json").version')"
+          if [ "${OLD_VERSION}" = "${NEW_VERSION}" ]; then
+            echo "::error::Source/build files changed but package.json version is still ${NEW_VERSION}. Bump version so Tampermonkey can detect the update."
+            exit 1
+          fi
+          echo "Version bumped: ${OLD_VERSION} -> ${NEW_VERSION}"
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify committed userscript is up to date
+        if: github.event_name == 'pull_request'
+        run: |
+          if ! git diff --exit-code -- ankiweb-study-fit-viewport.user.js; then
+            echo "::error::ankiweb-study-fit-viewport.user.js is out of date. Run npm run build and commit the result, or merge to main and let the publish job rebuild it."
+            exit 1
+          fi
+
+  publish:
+    name: Publish userscript artifact
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Detect relevant path changes
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "${BEFORE}" HEAD | grep -Eq '^(src/|scripts/|package\.json$|package-lock\.json$)'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.changes.outputs.relevant == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.changes.outputs.relevant == 'true'
+        run: npm ci
+
+      - name: Build
+        if: steps.changes.outputs.relevant == 'true'
+        run: npm run build
+
+      - name: Commit rebuilt userscript
+        if: steps.changes.outputs.relevant == 'true'
+        run: |
+          if git diff --quiet -- ankiweb-study-fit-viewport.user.js; then
+            echo "Artifact unchanged; nothing to publish."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ankiweb-study-fit-viewport.user.js
+          git commit -m "chore: rebuild userscript [skip ci]"
+          git push

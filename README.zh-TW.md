@@ -1,0 +1,54 @@
+# better-ankiweb
+
+[English](./README.md) | **繁體中文**
+
+Tampermonkey userscript：讓 [AnkiWeb](https://ankiuser.net/study) 複習頁完整嵌入視窗，寬螢幕左右並排，並在新卡片出現時自動播放發音。
+
+## 安裝（Tampermonkey）
+
+1. 先安裝 [Tampermonkey](https://www.tampermonkey.net/)
+2. 點下方連結安裝腳本：
+
+**[一鍵安裝](https://www.tampermonkey.net/script_installation.php#url=https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-viewport.user.js)**
+
+或直接開啟 raw 檔（Tampermonkey 會偵測 `.user.js` 並提示安裝）：
+
+```text
+https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-viewport.user.js
+```
+
+腳本已設定 `@downloadURL` / `@updateURL`，推送新版本後 Tampermonkey 會自動檢查更新。
+
+## 功能
+
+- 複習區高度貼齊視窗，避免整頁捲動
+- 寬螢幕（≥900px）：圖片靠左、文字／發音靠右
+- 窄螢幕：文字在上、圖片置中在下
+- 顯示答案後自動捲到 `#qa_box` 底部
+- 換卡時依序自動播放「單字發音 → 例句發音」
+- 若被瀏覽器自動播放政策擋住，第一次點擊頁面後會補播
+
+## 開發
+
+```bash
+npm install
+npm test          # 單元測試
+npm run build     # 產出 ankiweb-study-fit-viewport.user.js
+```
+
+### 目錄
+
+| 路徑 | 說明 |
+| --- | --- |
+| `src/` | 可測試的原始碼模組 |
+| `test/` | Vitest 單元測試 |
+| `ankiweb-study-fit-viewport.user.js` | 建置產出、供 Tampermonkey 安裝／更新 |
+| `scripts/build.mjs` | 打包並寫入 UserScript header |
+
+### 發佈更新
+
+1. 修改 `package.json` 的 `version`（必做——Tampermonkey 只在 `@version` 變更時才更新）
+2. 提交並 push 到 `main`
+3. GitHub Actions 會跑測試、重建 `ankiweb-study-fit-viewport.user.js`，有差異就自動 commit 回去
+
+本地仍可跑 `npm run build` 方便開發；開 PR 時若產出檔過期，CI 會失敗。
