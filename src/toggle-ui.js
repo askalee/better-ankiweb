@@ -1,44 +1,95 @@
 export const TOGGLE_ID = 'baw-layout-toggle';
+export const PANEL_ID = 'baw-panel';
+export const SPEED_LABEL_ID = 'baw-speed-label';
 export const LAYOUT_CLASS = 'baw-layout';
 
+const BUTTON_CSS =
+  'padding:2px 8px;font:12px/1.6 sans-serif;border:1px solid #999;border-radius:4px;' +
+  'background:rgba(255,255,255,.85);color:#333;cursor:pointer;';
+
+/** @param {number} speed */
+export function formatSpeed(speed) {
+  return `${speed.toFixed(2).replace(/0$/, '')}x`;
+}
+
 /**
- * Small fixed button that switches the layout changes on/off, and the
+ * Small fixed panel (layout on/off, playback speed - / +), and the
  * `baw-layout` class on <html> that all layout CSS hangs off.
  * @param {Document} doc
- * @param {{ isLayoutEnabled: () => boolean, toggle: () => void }} settings
+ * @param {{
+ *   isLayoutEnabled: () => boolean,
+ *   toggle: () => void,
+ *   getSpeed?: () => number,
+ *   stepSpeed?: (d: number) => void,
+ * }} settings
  */
 export function createToggleUi(doc, settings) {
-  function render(btn) {
-    const on = settings.isLayoutEnabled();
-    const text = `版面：${on ? '開' : '關'}`;
-    if (btn.textContent !== text) btn.textContent = text;
-    btn.setAttribute('aria-pressed', String(on));
-    btn.title = '切換版面變更（貼齊視窗、左右並排）';
+  function makeButton(label, onClick, id) {
+    const btn = doc.createElement('button');
+    if (id) btn.id = id;
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.style.cssText = BUTTON_CSS;
+    btn.addEventListener('click', () => {
+      onClick();
+      btn.blur(); // keep Space from re-activating this button
+    });
+    return btn;
   }
 
-  /** Apply the class and make sure the button exists and is current. */
+  function build() {
+    const panel = doc.createElement('div');
+    panel.id = PANEL_ID;
+    panel.style.cssText =
+      'position:fixed;right:8px;bottom:8px;z-index:2147483647;display:flex;gap:6px;' +
+      'align-items:center;opacity:.55;font:12px/1.6 sans-serif;color:#333;';
+    panel.addEventListener('mouseenter', () => (panel.style.opacity = '1'));
+    panel.addEventListener('mouseleave', () => (panel.style.opacity = '.55'));
+
+    panel.appendChild(makeButton('', () => settings.toggle(), TOGGLE_ID));
+
+    if (settings.stepSpeed && settings.getSpeed) {
+      const wrap = doc.createElement('span');
+      wrap.style.cssText = 'display:inline-flex;gap:2px;align-items:center;';
+      const label = doc.createElement('span');
+      label.id = SPEED_LABEL_ID;
+      label.style.cssText =
+        'padding:2px 6px;border:1px solid #999;border-radius:4px;background:rgba(255,255,255,.85);';
+      wrap.append(
+        makeButton('\u2212', () => settings.stepSpeed(-1)),
+        label,
+        makeButton('\uff0b', () => settings.stepSpeed(1))
+      );
+      wrap.firstChild.title = '放慢播放速度 (↓)';
+      wrap.lastChild.title = '加快播放速度 (↑)';
+      panel.appendChild(wrap);
+    }
+    doc.body.appendChild(panel);
+    return panel;
+  }
+
+  function render(panel) {
+    const toggle = panel.querySelector(`#${TOGGLE_ID}`);
+    const on = settings.isLayoutEnabled();
+    const text = `版面：${on ? '開' : '關'}`;
+    if (toggle.textContent !== text) toggle.textContent = text;
+    toggle.setAttribute('aria-pressed', String(on));
+    toggle.title = '切換版面變更（貼齊視窗、左右並排）';
+
+    const label = panel.querySelector(`#${SPEED_LABEL_ID}`);
+    if (label && settings.getSpeed) {
+      const speedText = `速度 ${formatSpeed(settings.getSpeed())}`;
+      if (label.textContent !== speedText) label.textContent = speedText;
+    }
+  }
+
+  /** Apply the class and make sure the panel exists and is current. */
   function ensure() {
     doc.documentElement.classList.toggle(LAYOUT_CLASS, settings.isLayoutEnabled());
     if (!doc.body) return null;
-    let btn = doc.getElementById(TOGGLE_ID);
-    if (!btn) {
-      btn = doc.createElement('button');
-      btn.id = TOGGLE_ID;
-      btn.type = 'button';
-      btn.style.cssText =
-        'position:fixed;right:8px;bottom:8px;z-index:2147483647;padding:2px 8px;' +
-        'font:12px/1.6 sans-serif;border:1px solid #999;border-radius:4px;' +
-        'background:rgba(255,255,255,.85);color:#333;opacity:.55;cursor:pointer;';
-      btn.addEventListener('mouseenter', () => (btn.style.opacity = '1'));
-      btn.addEventListener('mouseleave', () => (btn.style.opacity = '.55'));
-      btn.addEventListener('click', () => {
-        settings.toggle();
-        btn.blur(); // keep Space from re-activating this button
-      });
-      doc.body.appendChild(btn);
-    }
-    render(btn);
-    return btn;
+    const panel = doc.getElementById(PANEL_ID) ?? build();
+    render(panel);
+    return doc.getElementById(TOGGLE_ID);
   }
 
   return { ensure };

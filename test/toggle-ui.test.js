@@ -30,3 +30,36 @@ describe('createToggleUi', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('false');
   });
 });
+
+describe('speed controls in the panel', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '';
+  });
+
+  it('shows the speed and the − / ＋ buttons change it', () => {
+    const settings = createSettings(window);
+    const ui = createToggleUi(document, settings);
+    ui.ensure();
+    const label = () => document.getElementById('baw-speed-label').textContent;
+    expect(label()).toBe('速度 1.0x');
+
+    const [minus, plus] = [...document.querySelectorAll('#baw-panel button')].filter((b) => b.id === '');
+    plus.click();
+    ui.ensure();
+    expect(settings.getSpeed()).toBe(1.25);
+    expect(label()).toBe('速度 1.25x');
+    minus.click();
+    minus.click();
+    ui.ensure();
+    expect(label()).toBe('速度 0.75x');
+  });
+
+  it('keeps a single panel and a single layout toggle', () => {
+    const ui = createToggleUi(document, createSettings(window));
+    ui.ensure();
+    ui.ensure();
+    expect(document.querySelectorAll('#baw-panel').length).toBe(1);
+    expect(document.querySelectorAll('#baw-layout-toggle').length).toBe(1);
+  });
+});

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.13.1
-// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes; click blank card space or press numpad 0 to replay all audio in order
+// @version      2.14.0
+// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes; click blank card space or press numpad 0 to replay all audio in order; audio playback speed (Up/Down keys, panel, menu)
 // @author       askalee
 // @match        https://ankiuser.net/study*
 // @run-at       document-start
@@ -612,31 +612,116 @@
     return { attach, detach, onClick, onKeyDown, replay };
   }
 
-  // src/settings.js
-  var KEY = "baw-layout-enabled";
-  function createSettings(win) {
-    const listeners = /* @__PURE__ */ new Set();
-    function read() {
-      var _a;
-      try {
-        if (typeof win.GM_getValue === "function") {
-          return win.GM_getValue(KEY, true) !== false;
-        }
-        return ((_a = win.localStorage) == null ? void 0 : _a.getItem(KEY)) !== "0";
-      } catch (e) {
-        return true;
+  // src/speed.js
+  function createSpeedController(doc, settings) {
+    function apply() {
+      const rate = settings.getSpeed();
+      for (const audio of doc.querySelectorAll("audio")) {
+        if (audio.defaultPlaybackRate !== rate) audio.defaultPlaybackRate = rate;
+        if (audio.playbackRate !== rate) audio.playbackRate = rate;
       }
     }
-    let layoutEnabled = read();
-    function setLayoutEnabled(value) {
+    function onPlay(e) {
+      const el = (
+        /** @type {HTMLMediaElement | null} */
+        e.target
+      );
+      if (!el || el.tagName !== "AUDIO") return;
+      const rate = settings.getSpeed();
+      if (el.playbackRate !== rate) el.playbackRate = rate;
+    }
+    function onKeyDown(e) {
       var _a;
-      layoutEnabled = Boolean(value);
+      const up = e.key === "ArrowUp";
+      const down = e.key === "ArrowDown";
+      if (!up && !down) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const el = (
+        /** @type {HTMLElement | null} */
+        e.target
+      );
+      if (el && (((_a = el.closest) == null ? void 0 : _a.call(el, "input, textarea, select, [contenteditable]")) || el.isContentEditable)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      settings.stepSpeed(up ? 1 : -1);
+    }
+    function attach(target = (
+      /** @type {Window} */
+      doc.defaultView
+    )) {
+      target.addEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+      doc.addEventListener("play", onPlay, true);
+    }
+    function detach(target = (
+      /** @type {Window} */
+      doc.defaultView
+    )) {
+      target.removeEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+      doc.removeEventListener("play", onPlay, true);
+    }
+    return { apply, attach, detach, onKeyDown };
+  }
+
+  // src/settings.js
+  var LAYOUT_KEY = "baw-layout-enabled";
+  var SPEED_KEY = "baw-speed";
+  var SPEED_MIN = 0.5;
+  var SPEED_MAX = 2;
+  var SPEED_STEP = 0.25;
+  function clampSpeed(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 1;
+    const snapped = Math.round(n / SPEED_STEP) * SPEED_STEP;
+    return Math.min(SPEED_MAX, Math.max(SPEED_MIN, snapped));
+  }
+  function createSettings(win) {
+    const layoutListeners = /* @__PURE__ */ new Set();
+    const speedListeners = /* @__PURE__ */ new Set();
+    function readRaw(key) {
+      var _a, _b;
       try {
-        if (typeof win.GM_setValue === "function") win.GM_setValue(KEY, layoutEnabled);
-        else (_a = win.localStorage) == null ? void 0 : _a.setItem(KEY, layoutEnabled ? "1" : "0");
+        if (typeof win.GM_getValue === "function") {
+          const v = win.GM_getValue(key, null);
+          return v === null || v === void 0 ? null : String(v);
+        }
+        return (_b = (_a = win.localStorage) == null ? void 0 : _a.getItem(key)) != null ? _b : null;
+      } catch (e) {
+        return null;
+      }
+    }
+    function writeRaw(key, value) {
+      var _a;
+      try {
+        if (typeof win.GM_setValue === "function") win.GM_setValue(key, value);
+        else (_a = win.localStorage) == null ? void 0 : _a.setItem(key, String(value));
       } catch (e) {
       }
-      for (const fn of listeners) fn(layoutEnabled);
+    }
+    const rawLayout = readRaw(LAYOUT_KEY);
+    let layoutEnabled = rawLayout !== "false" && rawLayout !== "0";
+    const rawSpeed = readRaw(SPEED_KEY);
+    let speed = rawSpeed === null ? 1 : clampSpeed(rawSpeed);
+    function setLayoutEnabled(value) {
+      layoutEnabled = Boolean(value);
+      writeRaw(LAYOUT_KEY, layoutEnabled);
+      for (const fn of layoutListeners) fn(layoutEnabled);
+    }
+    function setSpeed(value) {
+      const next = clampSpeed(value);
+      if (next === speed) return;
+      speed = next;
+      writeRaw(SPEED_KEY, speed);
+      for (const fn of speedListeners) fn(speed);
     }
     return {
       isLayoutEnabled: () => layoutEnabled,
@@ -644,41 +729,86 @@
       toggle: () => setLayoutEnabled(!layoutEnabled),
       /** @param {(enabled: boolean) => void} fn */
       onChange(fn) {
-        listeners.add(fn);
+        layoutListeners.add(fn);
+      },
+      getSpeed: () => speed,
+      setSpeed,
+      /** @param {number} direction +1 faster, -1 slower */
+      stepSpeed: (direction) => setSpeed(speed + direction * SPEED_STEP),
+      /** @param {(speed: number) => void} fn */
+      onSpeedChange(fn) {
+        speedListeners.add(fn);
       }
     };
   }
 
   // src/toggle-ui.js
   var TOGGLE_ID = "baw-layout-toggle";
+  var PANEL_ID = "baw-panel";
+  var SPEED_LABEL_ID = "baw-speed-label";
   var LAYOUT_CLASS = "baw-layout";
+  var BUTTON_CSS = "padding:2px 8px;font:12px/1.6 sans-serif;border:1px solid #999;border-radius:4px;background:rgba(255,255,255,.85);color:#333;cursor:pointer;";
+  function formatSpeed(speed) {
+    return `${speed.toFixed(2).replace(/0$/, "")}x`;
+  }
   function createToggleUi(doc, settings) {
-    function render(btn) {
+    function makeButton(label, onClick, id) {
+      const btn = doc.createElement("button");
+      if (id) btn.id = id;
+      btn.type = "button";
+      btn.textContent = label;
+      btn.style.cssText = BUTTON_CSS;
+      btn.addEventListener("click", () => {
+        onClick();
+        btn.blur();
+      });
+      return btn;
+    }
+    function build() {
+      const panel = doc.createElement("div");
+      panel.id = PANEL_ID;
+      panel.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:2147483647;display:flex;gap:6px;align-items:center;opacity:.55;font:12px/1.6 sans-serif;color:#333;";
+      panel.addEventListener("mouseenter", () => panel.style.opacity = "1");
+      panel.addEventListener("mouseleave", () => panel.style.opacity = ".55");
+      panel.appendChild(makeButton("", () => settings.toggle(), TOGGLE_ID));
+      if (settings.stepSpeed && settings.getSpeed) {
+        const wrap = doc.createElement("span");
+        wrap.style.cssText = "display:inline-flex;gap:2px;align-items:center;";
+        const label = doc.createElement("span");
+        label.id = SPEED_LABEL_ID;
+        label.style.cssText = "padding:2px 6px;border:1px solid #999;border-radius:4px;background:rgba(255,255,255,.85);";
+        wrap.append(
+          makeButton("\u2212", () => settings.stepSpeed(-1)),
+          label,
+          makeButton("\uFF0B", () => settings.stepSpeed(1))
+        );
+        wrap.firstChild.title = "\u653E\u6162\u64AD\u653E\u901F\u5EA6 (\u2193)";
+        wrap.lastChild.title = "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (\u2191)";
+        panel.appendChild(wrap);
+      }
+      doc.body.appendChild(panel);
+      return panel;
+    }
+    function render(panel) {
+      const toggle = panel.querySelector(`#${TOGGLE_ID}`);
       const on = settings.isLayoutEnabled();
       const text = `\u7248\u9762\uFF1A${on ? "\u958B" : "\u95DC"}`;
-      if (btn.textContent !== text) btn.textContent = text;
-      btn.setAttribute("aria-pressed", String(on));
-      btn.title = "\u5207\u63DB\u7248\u9762\u8B8A\u66F4\uFF08\u8CBC\u9F4A\u8996\u7A97\u3001\u5DE6\u53F3\u4E26\u6392\uFF09";
+      if (toggle.textContent !== text) toggle.textContent = text;
+      toggle.setAttribute("aria-pressed", String(on));
+      toggle.title = "\u5207\u63DB\u7248\u9762\u8B8A\u66F4\uFF08\u8CBC\u9F4A\u8996\u7A97\u3001\u5DE6\u53F3\u4E26\u6392\uFF09";
+      const label = panel.querySelector(`#${SPEED_LABEL_ID}`);
+      if (label && settings.getSpeed) {
+        const speedText = `\u901F\u5EA6 ${formatSpeed(settings.getSpeed())}`;
+        if (label.textContent !== speedText) label.textContent = speedText;
+      }
     }
     function ensure() {
+      var _a;
       doc.documentElement.classList.toggle(LAYOUT_CLASS, settings.isLayoutEnabled());
       if (!doc.body) return null;
-      let btn = doc.getElementById(TOGGLE_ID);
-      if (!btn) {
-        btn = doc.createElement("button");
-        btn.id = TOGGLE_ID;
-        btn.type = "button";
-        btn.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:2147483647;padding:2px 8px;font:12px/1.6 sans-serif;border:1px solid #999;border-radius:4px;background:rgba(255,255,255,.85);color:#333;opacity:.55;cursor:pointer;";
-        btn.addEventListener("mouseenter", () => btn.style.opacity = "1");
-        btn.addEventListener("mouseleave", () => btn.style.opacity = ".55");
-        btn.addEventListener("click", () => {
-          settings.toggle();
-          btn.blur();
-        });
-        doc.body.appendChild(btn);
-      }
-      render(btn);
-      return btn;
+      const panel = (_a = doc.getElementById(PANEL_ID)) != null ? _a : build();
+      render(panel);
+      return doc.getElementById(TOGGLE_ID);
     }
     return { ensure };
   }
@@ -695,11 +825,14 @@
     replay.attach(win);
     const animation = createAnimationController(doc);
     const settings = createSettings(win);
+    const speed = createSpeedController(doc, settings);
+    speed.attach(win);
     const toggleUi = createToggleUi(doc, settings);
     toggleUi.ensure();
     let lastCardCounts = null;
     function runProcess() {
       toggleUi.ensure();
+      speed.apply();
       keyboard.sync();
       const layout = settings.isLayoutEnabled();
       const result = processCard({
@@ -713,15 +846,19 @@
     }
     const { start } = bindQuizObserver(doc, runProcess);
     settings.onChange(() => runProcess());
+    settings.onSpeedChange(() => runProcess());
     if (typeof win.GM_registerMenuCommand === "function") {
       win.GM_registerMenuCommand("\u5207\u63DB\u7248\u9762\u8B8A\u66F4 (Toggle layout)", () => settings.toggle());
+      win.GM_registerMenuCommand("\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (Faster)", () => settings.stepSpeed(1));
+      win.GM_registerMenuCommand("\u653E\u6162\u64AD\u653E\u901F\u5EA6 (Slower)", () => settings.stepSpeed(-1));
+      win.GM_registerMenuCommand("\u91CD\u8A2D\u64AD\u653E\u901F\u5EA6 (Reset speed)", () => settings.setSpeed(1));
     }
     if (doc.readyState === "loading") {
       doc.addEventListener("DOMContentLoaded", start);
     } else {
       start();
     }
-    return { runProcess, autoplay, keyboard, animation, settings, replay };
+    return { runProcess, autoplay, keyboard, animation, settings, replay, speed };
   }
 
   // src/entry.js

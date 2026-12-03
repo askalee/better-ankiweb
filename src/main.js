@@ -5,6 +5,7 @@ import { bindQuizObserver } from './observer.js';
 import { createKeyboardController } from './keyboard.js';
 import { createAnimationController } from './animation.js';
 import { createReplayController } from './replay.js';
+import { createSpeedController } from './speed.js';
 import { createSettings } from './settings.js';
 import { createToggleUi } from './toggle-ui.js';
 
@@ -28,6 +29,8 @@ export function boot(win = globalThis) {
   const animation = createAnimationController(doc);
 
   const settings = createSettings(win);
+  const speed = createSpeedController(doc, settings);
+  speed.attach(win);
   const toggleUi = createToggleUi(doc, settings);
   toggleUi.ensure(); // set <html> class early (run-at document-start) to avoid a layout flash
 
@@ -36,6 +39,7 @@ export function boot(win = globalThis) {
 
   function runProcess() {
     toggleUi.ensure();
+    speed.apply();
     keyboard.sync();
     const layout = settings.isLayoutEnabled();
     const result = processCard({
@@ -52,8 +56,12 @@ export function boot(win = globalThis) {
 
   // Apply immediately; the observer is not watching a class change on <html>.
   settings.onChange(() => runProcess());
+  settings.onSpeedChange(() => runProcess()); // re-applies the rate and refreshes the panel
   if (typeof win.GM_registerMenuCommand === 'function') {
     win.GM_registerMenuCommand('切換版面變更 (Toggle layout)', () => settings.toggle());
+    win.GM_registerMenuCommand('加快播放速度 (Faster)', () => settings.stepSpeed(1));
+    win.GM_registerMenuCommand('放慢播放速度 (Slower)', () => settings.stepSpeed(-1));
+    win.GM_registerMenuCommand('重設播放速度 (Reset speed)', () => settings.setSpeed(1));
   }
 
 
@@ -63,5 +71,5 @@ export function boot(win = globalThis) {
     start();
   }
 
-  return { runProcess, autoplay, keyboard, animation, settings, replay };
+  return { runProcess, autoplay, keyboard, animation, settings, replay, speed };
 }
