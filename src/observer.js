@@ -1,5 +1,5 @@
 /**
- * Bind a stable "#quiz changed → disconnect → process → observe again" loop.
+ * Bind a stable "page changed → disconnect → process → observe again" loop.
  * Disconnect before processing so our own DOM moves do not re-enter forever.
  * @param {ParentNode} root
  * @param {() => void} process
@@ -16,7 +16,10 @@ export function bindQuizObserver(root, process, deps = {}) {
   });
 
   function observe() {
-    const target = root.querySelector('#quiz') || root.querySelector('body') || root;
+    // Observe <body>, not #quiz: AnkiWeb swaps pages with client-side routing
+    // (e.g. Limits and back), which destroys #quiz and creates a new element.
+    // An observer bound to the old #quiz would silently stop firing.
+    const target = root.querySelector('body') || root;
     observer.observe(/** @type {Node} */ (target), {
       childList: true,
       subtree: true,

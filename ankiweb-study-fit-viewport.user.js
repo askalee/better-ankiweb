@@ -268,7 +268,7 @@
       observe();
     });
     function observe() {
-      const target = root.querySelector("#quiz") || root.querySelector("body") || root;
+      const target = root.querySelector("body") || root;
       observer.observe(
         /** @type {Node} */
         target,
