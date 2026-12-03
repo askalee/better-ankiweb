@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.12.0
-// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes
+// @version      2.13.0
+// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes; click blank card space or press numpad 0 to replay all audio in order
 // @author       askalee
 // @match        https://ankiuser.net/study*
 // @run-at       document-start
@@ -178,6 +178,43 @@
         });
       }
     }
+    let queueToken = 0;
+    let lastQueue = [];
+    function playAll(audios) {
+      const list = Array.from(audios);
+      const token = ++queueToken;
+      pendingAutoplay = null;
+      for (const audio of /* @__PURE__ */ new Set([...lastQueue, ...list])) {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (e) {
+        }
+      }
+      lastQueue = list;
+      let index = 0;
+      const next = () => {
+        if (token !== queueToken || index >= list.length) return;
+        const audio = list[index++];
+        let advanced = false;
+        const advance = () => {
+          if (advanced) return;
+          advanced = true;
+          audio.removeEventListener("ended", advance);
+          audio.removeEventListener("error", advance);
+          next();
+        };
+        audio.addEventListener("ended", advance);
+        audio.addEventListener("error", advance);
+        try {
+          audio.currentTime = 0;
+        } catch (e) {
+        }
+        const p = audio.play();
+        if (p && typeof p.catch === "function") p.catch(advance);
+      };
+      next();
+    }
     function attachClickRetry(target) {
       target.addEventListener(
         "click",
@@ -189,6 +226,7 @@
     }
     return {
       autoplayCard,
+      playAll,
       flushPending,
       attachClickRetry,
       getPending: () => pendingAutoplay
@@ -484,6 +522,74 @@
     return { update };
   }
 
+  // src/replay.js
+  var INTERACTIVE = 'a, button, input, textarea, select, label, audio, video, img, [role="button"], [contenteditable]';
+  function isBlankCardClick(doc, target) {
+    var _a, _b;
+    const el = (
+      /** @type {Element | null} */
+      target
+    );
+    if (!el || typeof el.closest !== "function") return false;
+    if (!el.closest("#qa_box") || el.closest(INTERACTIVE)) return false;
+    const selection = (_b = (_a = doc.defaultView) == null ? void 0 : _a.getSelection) == null ? void 0 : _b.call(_a);
+    return !selection || selection.toString() === "";
+  }
+  function createReplayController(doc, autoplay) {
+    function replay() {
+      autoplay.playAll(doc.querySelectorAll("#qa audio"));
+    }
+    function onClick(e) {
+      if (e.button !== 0 || !isBlankCardClick(doc, e.target)) return;
+      replay();
+    }
+    function onKeyDown(e) {
+      var _a;
+      if (e.code !== "Numpad0" || e.ctrlKey || e.altKey || e.metaKey) return;
+      const el = (
+        /** @type {HTMLElement | null} */
+        e.target
+      );
+      if (el && (((_a = el.closest) == null ? void 0 : _a.call(el, "input, textarea, select, [contenteditable]")) || el.isContentEditable)) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      replay();
+    }
+    function attach(target = (
+      /** @type {Window} */
+      doc.defaultView
+    )) {
+      target.addEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+      doc.addEventListener(
+        "click",
+        /** @type {EventListener} */
+        onClick
+      );
+    }
+    function detach(target = (
+      /** @type {Window} */
+      doc.defaultView
+    )) {
+      target.removeEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+      doc.removeEventListener(
+        "click",
+        /** @type {EventListener} */
+        onClick
+      );
+    }
+    return { attach, detach, onClick, onKeyDown, replay };
+  }
+
   // src/settings.js
   var KEY = "baw-layout-enabled";
   function createSettings(win) {
@@ -563,6 +669,8 @@
     autoplay.attachClickRetry(doc);
     const keyboard = createKeyboardController(doc);
     keyboard.attach(win);
+    const replay = createReplayController(doc, autoplay);
+    replay.attach(win);
     const animation = createAnimationController(doc);
     const settings = createSettings(win);
     const toggleUi = createToggleUi(doc, settings);
@@ -591,7 +699,7 @@
     } else {
       start();
     }
-    return { runProcess, autoplay, keyboard, animation, settings };
+    return { runProcess, autoplay, keyboard, animation, settings, replay };
   }
 
   // src/entry.js

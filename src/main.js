@@ -4,6 +4,7 @@ import { processCard } from './process-card.js';
 import { bindQuizObserver } from './observer.js';
 import { createKeyboardController } from './keyboard.js';
 import { createAnimationController } from './animation.js';
+import { createReplayController } from './replay.js';
 import { createSettings } from './settings.js';
 import { createToggleUi } from './toggle-ui.js';
 
@@ -20,6 +21,9 @@ export function boot(win = globalThis) {
 
   const keyboard = createKeyboardController(doc);
   keyboard.attach(win);
+
+  const replay = createReplayController(doc, autoplay);
+  replay.attach(win);
 
   const animation = createAnimationController(doc);
 
@@ -59,5 +63,5 @@ export function boot(win = globalThis) {
     start();
   }
 
-  return { runProcess, autoplay, keyboard, animation, settings };
+  return { runProcess, autoplay, keyboard, animation, settings, replay };
 }
