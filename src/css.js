@@ -1,10 +1,11 @@
 /** Viewport-fit and RWD layout styles for AnkiWeb Study. */
 export const CSS = `
-  html, body {
+  html.baw-layout,
+  html.baw-layout body {
     height: 100% !important;
     overflow: hidden !important;
   }
-  main.container {
+  html.baw-layout main.container {
     display: flex !important;
     flex-direction: column !important;
     height: calc(100vh - 75px) !important;
@@ -13,19 +14,20 @@ export const CSS = `
     margin-bottom: 0 !important;
     padding-bottom: 8px !important;
   }
-  #quiz {
+  html.baw-layout #quiz {
     display: flex !important;
     flex-direction: column !important;
     flex: 1 1 auto !important;
     min-height: 0 !important;
   }
-  #qa_box {
+  html.baw-layout #qa_box {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important; /* no horizontal scrollbar flash while a card slides in */
   }
-  #ansarea-pad, #ansarea {
+  html.baw-layout #ansarea-pad,
+  html.baw-layout #ansarea {
     flex: 0 0 auto !important;
   }
 
@@ -52,32 +54,32 @@ export const CSS = `
       from { opacity: 0; }
       to { opacity: 1; }
     }
-    .baw-reveal {
+    html.baw-layout .baw-reveal {
       animation: baw-reveal 160ms ease-out both;
     }
-    #qa.baw-card-in {
+    html.baw-layout #qa.baw-card-in {
       animation: baw-card-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    #ansarea.baw-ans-in {
+    html.baw-layout #ansarea.baw-ans-in {
       animation: baw-ans-in 200ms ease-out both;
     }
   }
 
   /* Force left-aligned text; override card templates that use text-align:center */
-  #qa .rwd-text-col,
-  #qa .rwd-text-col * {
+  html.baw-layout #qa .rwd-text-col,
+  html.baw-layout #qa .rwd-text-col * {
     text-align: left !important;
   }
 
   /* ---- Narrow screens (default): text/audio on top, image centered below ---- */
   @media (max-width: 899px) {
-    #qa {
+    html.baw-layout #qa {
       display: block !important;
     }
-    #qa .rwd-text-col {
+    html.baw-layout #qa .rwd-text-col {
       width: 100% !important;
     }
-    #qa img {
+    html.baw-layout #qa img {
       display: block !important;
       max-height: 38vh !important;
       max-width: 100% !important;
@@ -90,16 +92,16 @@ export const CSS = `
 
   /* ---- Wide screens: image ~40% on the left, text column flexible on the right ---- */
   @media (min-width: 900px) {
-    #qa {
+    html.baw-layout #qa {
       display: flex !important;
       align-items: flex-start !important;
       gap: 24px !important;
     }
-    #qa .rwd-text-col {
+    html.baw-layout #qa .rwd-text-col {
       flex: 1 1 auto !important;
       min-width: 0 !important;
     }
-    #qa img {
+    html.baw-layout #qa img {
       flex: 0 0 40% !important;
       max-width: 40% !important;
       max-height: 65vh !important;

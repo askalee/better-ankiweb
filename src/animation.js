@@ -59,6 +59,7 @@ function readSide(doc) {
  * - Either way the answer area (`#ansarea`) fades in as its buttons swap.
  *
  * Nothing is animated on the first pass, so a page load does not flash.
+ * With `enabled: false` only the side is tracked, so re-enabling never plays a stale animation.
  * @param {Document} doc
  */
 export function createAnimationController(doc) {
@@ -66,12 +67,12 @@ export function createAnimationController(doc) {
   let lastSide = null;
 
   /** @returns {{ revealed: boolean, cardChanged: boolean }} */
-  function update() {
+  function update({ enabled = true } = {}) {
     const qa = doc.querySelector('#qa');
     const side = readSide(doc);
     const previous = lastSide;
     if (side !== 'none') lastSide = side;
-    if (!qa || side === 'none' || previous === null || prefersReducedMotion(doc)) {
+    if (!qa || side === 'none' || previous === null || !enabled || prefersReducedMotion(doc)) {
       return { revealed: false, cardChanged: false };
     }
 

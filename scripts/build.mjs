@@ -14,11 +14,14 @@ const header = `// ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
 // @version      ${pkg.version}
-// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations
+// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes
 // @author       askalee
 // @match        https://ankiuser.net/study*
 // @run-at       document-start
 // @grant        GM_addStyle
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
 // @downloadURL  ${rawBase}
 // @updateURL    ${rawBase}
 // ==/UserScript==

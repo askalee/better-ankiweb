@@ -4,6 +4,8 @@ import { processCard } from './process-card.js';
 import { bindQuizObserver } from './observer.js';
 import { createKeyboardController } from './keyboard.js';
 import { createAnimationController } from './animation.js';
+import { createSettings } from './settings.js';
+import { createToggleUi } from './toggle-ui.js';
 
 /**
  * Boot the AnkiWeb Study Fit to Viewport userscript.
@@ -21,21 +23,35 @@ export function boot(win = globalThis) {
 
   const animation = createAnimationController(doc);
 
+  const settings = createSettings(win);
+  const toggleUi = createToggleUi(doc, settings);
+  toggleUi.ensure(); // set <html> class early (run-at document-start) to avoid a layout flash
+
   /** @type {string | null} */
   let lastCardCounts = null;
 
   function runProcess() {
+    toggleUi.ensure();
     keyboard.sync();
+    const layout = settings.isLayoutEnabled();
     const result = processCard({
+      layout,
       root: doc,
       lastCardCounts,
       onNewCardAudios: (word, sentence) => autoplay.autoplayCard(word, sentence),
     });
     lastCardCounts = result.lastCardCounts;
-    animation.update();
+    animation.update({ enabled: layout });
   }
 
   const { start } = bindQuizObserver(doc, runProcess);
+
+  // Apply immediately; the observer is not watching a class change on <html>.
+  settings.onChange(() => runProcess());
+  if (typeof win.GM_registerMenuCommand === 'function') {
+    win.GM_registerMenuCommand('切換版面變更 (Toggle layout)', () => settings.toggle());
+  }
+
 
   if (doc.readyState === 'loading') {
     doc.addEventListener('DOMContentLoaded', start);
@@ -43,5 +59,5 @@ export function boot(win = globalThis) {
     start();
   }
 
-  return { runProcess, autoplay, keyboard, animation };
+  return { runProcess, autoplay, keyboard, animation, settings };
 }

@@ -58,6 +58,20 @@ export function reorganizeQaLayout(qa) {
 }
 
 /**
+ * Undo reorganizeQaLayout: move the text column's children back into #qa and
+ * drop the wrapper. No DOM write when there is no wrapper.
+ * @param {Element} qa
+ * @returns {boolean} Whether the DOM actually changed
+ */
+export function restoreQaLayout(qa) {
+  const wrapper = qa.querySelector(':scope > .rwd-text-col');
+  if (!wrapper) return false;
+  while (wrapper.firstChild) qa.insertBefore(wrapper.firstChild, wrapper);
+  wrapper.remove();
+  return true;
+}
+
+/**
  * When the #answer divider first appears, scroll #qa_box to the bottom once.
  * @param {Element} qa
  * @param {ParentNode} root
@@ -86,10 +100,11 @@ export function scrollToAnswerIfNeeded(qa, root, opts = {}) {
  * @param {string | null} ctx.lastCardCounts
  * @param {(word: HTMLAudioElement, sentence?: HTMLAudioElement | null) => void} [ctx.onNewCardAudios]
  * @param {{ schedule?: (fn: () => void) => void }} [ctx.scrollOpts]
+ * @param {boolean} [ctx.layout=true] Apply layout changes (reorganize + scroll); false restores the original DOM
  * @returns {{ changed: boolean, lastCardCounts: string | null, isNewCard: boolean }}
  */
 export function processCard(ctx) {
-  const { root, onNewCardAudios, scrollOpts } = ctx;
+  const { root, onNewCardAudios, scrollOpts, layout = true } = ctx;
   let { lastCardCounts } = ctx;
 
   const qa = root.querySelector('#qa');
@@ -97,8 +112,13 @@ export function processCard(ctx) {
     return { changed: false, lastCardCounts, isNewCard: false };
   }
 
-  const changed = reorganizeQaLayout(qa);
-  scrollToAnswerIfNeeded(qa, root, scrollOpts);
+  let changed;
+  if (layout) {
+    changed = reorganizeQaLayout(qa);
+    scrollToAnswerIfNeeded(qa, root, scrollOpts);
+  } else {
+    changed = restoreQaLayout(qa);
+  }
 
   const counts = readCardCounts(root);
   const { isNewCard, nextLastCardCounts } = detectNewCard(counts, lastCardCounts);

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   detectNewCard,
   processCard,
+  restoreQaLayout,
   readCardCounts,
   reorganizeQaLayout,
   scrollToAnswerIfNeeded,
@@ -174,5 +175,34 @@ describe('processCard', () => {
     expect(
       processCard({ root: document, lastCardCounts: null })
     ).toEqual({ changed: false, lastCardCounts: null, isNewCard: false });
+  });
+
+  it('layout:false leaves the DOM alone but still reports new cards and plays audio', () => {
+    mountStudyDom({ counts: '1 + 0 + 2', qaHtml: '<audio src="w.mp3"></audio><span>t</span>' });
+    const onNewCardAudios = vi.fn();
+    const res = processCard({ root: document, lastCardCounts: null, layout: false, onNewCardAudios });
+    expect(document.querySelector('.rwd-text-col')).toBeNull();
+    expect(res.isNewCard).toBe(true);
+    expect(onNewCardAudios).toHaveBeenCalledTimes(1);
+  });
+
+  it('layout:false restores a reorganized card; layout:true reorganizes again', () => {
+    const { qa } = mountStudyDom({ qaHtml: '<img src="a.jpg"><p>one</p><p>two</p>' });
+    processCard({ root: document, lastCardCounts: null });
+    expect(qa.querySelector('.rwd-text-col')).not.toBeNull();
+
+    const res = processCard({ root: document, lastCardCounts: null, layout: false });
+    expect(res.changed).toBe(true);
+    expect(qa.querySelector('.rwd-text-col')).toBeNull();
+    expect(qa.textContent).toBe('onetwo');
+    expect(Array.from(qa.children).map((n) => n.tagName)).toEqual(['IMG', 'P', 'P']);
+
+    processCard({ root: document, lastCardCounts: null, layout: true });
+    expect(qa.querySelector('.rwd-text-col')).not.toBeNull();
+  });
+
+  it('restoreQaLayout does nothing when there is no wrapper', () => {
+    const { qa } = mountStudyDom({ qaHtml: '<p>x</p>' });
+    expect(restoreQaLayout(qa)).toBe(false);
   });
 });

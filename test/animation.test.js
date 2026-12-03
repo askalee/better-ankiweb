@@ -186,4 +186,18 @@ describe('createAnimationController', () => {
       window.matchMedia = original;
     }
   });
+
+  it('does not play while disabled, and does not replay stale changes when re-enabled', () => {
+    render({ side: 'question' });
+    anim.update({ enabled: false });
+    render({ side: 'answer' });
+    expect(anim.update({ enabled: false })).toEqual({ revealed: false, cardChanged: false });
+    expect($('#qa .rwd-text-col').classList.contains(REVEAL_CLASS)).toBe(false);
+    expect($('#ansarea').classList.contains(ANS_IN_CLASS)).toBe(false);
+
+    // Re-enabled: same side, nothing to play; the next real change does.
+    expect(anim.update({ enabled: true })).toEqual({ revealed: false, cardChanged: false });
+    render({ side: 'question' });
+    expect(anim.update({ enabled: true }).cardChanged).toBe(true);
+  });
 });

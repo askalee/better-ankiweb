@@ -1,12 +1,15 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.11.0
-// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations
+// @version      2.12.0
+// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes
 // @author       askalee
 // @match        https://ankiuser.net/study*
 // @run-at       document-start
 // @grant        GM_addStyle
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_registerMenuCommand
 // @downloadURL  https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-viewport.user.js
 // @updateURL    https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-viewport.user.js
 // ==/UserScript==
@@ -14,11 +17,12 @@
 (() => {
   // src/css.js
   var CSS = `
-  html, body {
+  html.baw-layout,
+  html.baw-layout body {
     height: 100% !important;
     overflow: hidden !important;
   }
-  main.container {
+  html.baw-layout main.container {
     display: flex !important;
     flex-direction: column !important;
     height: calc(100vh - 75px) !important;
@@ -27,19 +31,20 @@
     margin-bottom: 0 !important;
     padding-bottom: 8px !important;
   }
-  #quiz {
+  html.baw-layout #quiz {
     display: flex !important;
     flex-direction: column !important;
     flex: 1 1 auto !important;
     min-height: 0 !important;
   }
-  #qa_box {
+  html.baw-layout #qa_box {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important; /* no horizontal scrollbar flash while a card slides in */
   }
-  #ansarea-pad, #ansarea {
+  html.baw-layout #ansarea-pad,
+  html.baw-layout #ansarea {
     flex: 0 0 auto !important;
   }
 
@@ -66,32 +71,32 @@
       from { opacity: 0; }
       to { opacity: 1; }
     }
-    .baw-reveal {
+    html.baw-layout .baw-reveal {
       animation: baw-reveal 160ms ease-out both;
     }
-    #qa.baw-card-in {
+    html.baw-layout #qa.baw-card-in {
       animation: baw-card-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    #ansarea.baw-ans-in {
+    html.baw-layout #ansarea.baw-ans-in {
       animation: baw-ans-in 200ms ease-out both;
     }
   }
 
   /* Force left-aligned text; override card templates that use text-align:center */
-  #qa .rwd-text-col,
-  #qa .rwd-text-col * {
+  html.baw-layout #qa .rwd-text-col,
+  html.baw-layout #qa .rwd-text-col * {
     text-align: left !important;
   }
 
   /* ---- Narrow screens (default): text/audio on top, image centered below ---- */
   @media (max-width: 899px) {
-    #qa {
+    html.baw-layout #qa {
       display: block !important;
     }
-    #qa .rwd-text-col {
+    html.baw-layout #qa .rwd-text-col {
       width: 100% !important;
     }
-    #qa img {
+    html.baw-layout #qa img {
       display: block !important;
       max-height: 38vh !important;
       max-width: 100% !important;
@@ -104,16 +109,16 @@
 
   /* ---- Wide screens: image ~40% on the left, text column flexible on the right ---- */
   @media (min-width: 900px) {
-    #qa {
+    html.baw-layout #qa {
       display: flex !important;
       align-items: flex-start !important;
       gap: 24px !important;
     }
-    #qa .rwd-text-col {
+    html.baw-layout #qa .rwd-text-col {
       flex: 1 1 auto !important;
       min-width: 0 !important;
     }
-    #qa img {
+    html.baw-layout #qa img {
       flex: 0 0 40% !important;
       max-width: 40% !important;
       max-height: 65vh !important;
@@ -222,6 +227,13 @@
     }
     return changed;
   }
+  function restoreQaLayout(qa) {
+    const wrapper = qa.querySelector(":scope > .rwd-text-col");
+    if (!wrapper) return false;
+    while (wrapper.firstChild) qa.insertBefore(wrapper.firstChild, wrapper);
+    wrapper.remove();
+    return true;
+  }
   function scrollToAnswerIfNeeded(qa, root, opts = {}) {
     var _a;
     const schedule = (_a = opts.schedule) != null ? _a : ((fn) => setTimeout(fn, 0));
@@ -238,14 +250,19 @@
   }
   function processCard(ctx) {
     var _a;
-    const { root, onNewCardAudios, scrollOpts } = ctx;
+    const { root, onNewCardAudios, scrollOpts, layout = true } = ctx;
     let { lastCardCounts } = ctx;
     const qa = root.querySelector("#qa");
     if (!qa) {
       return { changed: false, lastCardCounts, isNewCard: false };
     }
-    const changed = reorganizeQaLayout(qa);
-    scrollToAnswerIfNeeded(qa, root, scrollOpts);
+    let changed;
+    if (layout) {
+      changed = reorganizeQaLayout(qa);
+      scrollToAnswerIfNeeded(qa, root, scrollOpts);
+    } else {
+      changed = restoreQaLayout(qa);
+    }
     const counts = readCardCounts(root);
     const { isNewCard, nextLastCardCounts } = detectNewCard(counts, lastCardCounts);
     lastCardCounts = nextLastCardCounts;
@@ -434,13 +451,13 @@
   }
   function createAnimationController(doc) {
     let lastSide = null;
-    function update() {
+    function update({ enabled = true } = {}) {
       var _a;
       const qa = doc.querySelector("#qa");
       const side = readSide(doc);
       const previous = lastSide;
       if (side !== "none") lastSide = side;
-      if (!qa || side === "none" || previous === null || prefersReducedMotion(doc)) {
+      if (!qa || side === "none" || previous === null || !enabled || prefersReducedMotion(doc)) {
         return { revealed: false, cardChanged: false };
       }
       const ansarea = doc.querySelector("#ansarea");
@@ -467,6 +484,77 @@
     return { update };
   }
 
+  // src/settings.js
+  var KEY = "baw-layout-enabled";
+  function createSettings(win) {
+    const listeners = /* @__PURE__ */ new Set();
+    function read() {
+      var _a;
+      try {
+        if (typeof win.GM_getValue === "function") {
+          return win.GM_getValue(KEY, true) !== false;
+        }
+        return ((_a = win.localStorage) == null ? void 0 : _a.getItem(KEY)) !== "0";
+      } catch (e) {
+        return true;
+      }
+    }
+    let layoutEnabled = read();
+    function setLayoutEnabled(value) {
+      var _a;
+      layoutEnabled = Boolean(value);
+      try {
+        if (typeof win.GM_setValue === "function") win.GM_setValue(KEY, layoutEnabled);
+        else (_a = win.localStorage) == null ? void 0 : _a.setItem(KEY, layoutEnabled ? "1" : "0");
+      } catch (e) {
+      }
+      for (const fn of listeners) fn(layoutEnabled);
+    }
+    return {
+      isLayoutEnabled: () => layoutEnabled,
+      setLayoutEnabled,
+      toggle: () => setLayoutEnabled(!layoutEnabled),
+      /** @param {(enabled: boolean) => void} fn */
+      onChange(fn) {
+        listeners.add(fn);
+      }
+    };
+  }
+
+  // src/toggle-ui.js
+  var TOGGLE_ID = "baw-layout-toggle";
+  var LAYOUT_CLASS = "baw-layout";
+  function createToggleUi(doc, settings) {
+    function render(btn) {
+      const on = settings.isLayoutEnabled();
+      const text = `\u7248\u9762\uFF1A${on ? "\u958B" : "\u95DC"}`;
+      if (btn.textContent !== text) btn.textContent = text;
+      btn.setAttribute("aria-pressed", String(on));
+      btn.title = "\u5207\u63DB\u7248\u9762\u8B8A\u66F4\uFF08\u8CBC\u9F4A\u8996\u7A97\u3001\u5DE6\u53F3\u4E26\u6392\uFF09";
+    }
+    function ensure() {
+      doc.documentElement.classList.toggle(LAYOUT_CLASS, settings.isLayoutEnabled());
+      if (!doc.body) return null;
+      let btn = doc.getElementById(TOGGLE_ID);
+      if (!btn) {
+        btn = doc.createElement("button");
+        btn.id = TOGGLE_ID;
+        btn.type = "button";
+        btn.style.cssText = "position:fixed;right:8px;bottom:8px;z-index:2147483647;padding:2px 8px;font:12px/1.6 sans-serif;border:1px solid #999;border-radius:4px;background:rgba(255,255,255,.85);color:#333;opacity:.55;cursor:pointer;";
+        btn.addEventListener("mouseenter", () => btn.style.opacity = "1");
+        btn.addEventListener("mouseleave", () => btn.style.opacity = ".55");
+        btn.addEventListener("click", () => {
+          settings.toggle();
+          btn.blur();
+        });
+        doc.body.appendChild(btn);
+      }
+      render(btn);
+      return btn;
+    }
+    return { ensure };
+  }
+
   // src/main.js
   function boot(win = globalThis) {
     const doc = win.document;
@@ -476,24 +564,34 @@
     const keyboard = createKeyboardController(doc);
     keyboard.attach(win);
     const animation = createAnimationController(doc);
+    const settings = createSettings(win);
+    const toggleUi = createToggleUi(doc, settings);
+    toggleUi.ensure();
     let lastCardCounts = null;
     function runProcess() {
+      toggleUi.ensure();
       keyboard.sync();
+      const layout = settings.isLayoutEnabled();
       const result = processCard({
+        layout,
         root: doc,
         lastCardCounts,
         onNewCardAudios: (word, sentence) => autoplay.autoplayCard(word, sentence)
       });
       lastCardCounts = result.lastCardCounts;
-      animation.update();
+      animation.update({ enabled: layout });
     }
     const { start } = bindQuizObserver(doc, runProcess);
+    settings.onChange(() => runProcess());
+    if (typeof win.GM_registerMenuCommand === "function") {
+      win.GM_registerMenuCommand("\u5207\u63DB\u7248\u9762\u8B8A\u66F4 (Toggle layout)", () => settings.toggle());
+    }
     if (doc.readyState === "loading") {
       doc.addEventListener("DOMContentLoaded", start);
     } else {
       start();
     }
-    return { runProcess, autoplay, keyboard, animation };
+    return { runProcess, autoplay, keyboard, animation, settings };
   }
 
   // src/entry.js

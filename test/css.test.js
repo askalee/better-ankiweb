@@ -20,6 +20,19 @@ describe('animation CSS', () => {
   });
 });
 
+describe('layout switch CSS', () => {
+  it('scopes every layout rule under html.baw-layout', () => {
+    const css = CSS.replace(/@keyframes[\s\S]*?\n    \}\n/g, '');
+    const selectors = [...css.matchAll(/^\s*([^\s@/*}][^{}]*)\{/gm)].map((m) => m[1].trim());
+    const own = selectors.flatMap((s) => s.split(',').map((x) => x.trim()));
+    for (const sel of own) {
+      if (sel.startsWith('#ansarea button.baw-selected')) continue; // keyboard highlight stays global
+      expect(sel.startsWith('html.baw-layout')).toBe(true);
+    }
+    expect(own.length).toBeGreaterThan(10);
+  });
+});
+
 describe('injectStyle', () => {
   it('prefers GM_addStyle when available', () => {
     const GM_addStyle = vi.fn();
