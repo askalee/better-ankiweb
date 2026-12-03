@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.15.0
+// @version      2.16.0
 // @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes; click blank card space or press numpad 0 to replay all audio in order; audio playback speed (Up/Down keys, panel, menu)
 // @author       askalee
 // @match        https://ankiuser.net/study*
@@ -672,20 +672,164 @@
     return { apply, attach, detach, onKeyDown };
   }
 
+  // src/i18n.js
+  var MESSAGES = {
+    en: {
+      layoutOn: "Layout: On",
+      layoutOff: "Layout: Off",
+      layoutTitle: "Toggle layout changes (fit viewport, side by side)",
+      speedLabel: "Speed {speed}",
+      slowerTitle: "Slower (\u2193)",
+      fasterTitle: "Faster (\u2191)",
+      helpTitle: "Help (?)",
+      helpHeading: "Help",
+      helpClose: "Close (Esc)",
+      helpCloseAria: "Close help",
+      menuToggleLayout: "Toggle layout changes",
+      menuHelp: "Show / hide help",
+      menuFaster: "Faster playback",
+      menuSlower: "Slower playback",
+      menuResetSpeed: "Reset playback speed",
+      "key.space": "Space",
+      "key.arrows": "\u2190 / \u2192",
+      "key.updown": "\u2191 / \u2193",
+      "key.numpad0": "Numpad 0",
+      "key.clickBlank": "Click blank card area",
+      "key.question": "?",
+      "key.esc": "Esc",
+      "desc.space": "Show answer / press the selected rating",
+      "desc.arrows": "Change rating (default: Good)",
+      "desc.updown": "Faster / slower audio",
+      "desc.numpad0": "Replay all audio in order",
+      "desc.clickBlank": "Replay all audio in order",
+      "desc.question": "Show / hide this help",
+      "desc.esc": "Close this help"
+    },
+    "zh-TW": {
+      layoutOn: "\u7248\u9762\uFF1A\u958B",
+      layoutOff: "\u7248\u9762\uFF1A\u95DC",
+      layoutTitle: "\u5207\u63DB\u7248\u9762\u8B8A\u66F4\uFF08\u8CBC\u9F4A\u8996\u7A97\u3001\u5DE6\u53F3\u4E26\u6392\uFF09",
+      speedLabel: "\u901F\u5EA6 {speed}",
+      slowerTitle: "\u653E\u6162\u64AD\u653E\u901F\u5EA6 (\u2193)",
+      fasterTitle: "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (\u2191)",
+      helpTitle: "\u64CD\u4F5C\u8AAA\u660E (?)",
+      helpHeading: "\u64CD\u4F5C\u8AAA\u660E",
+      helpClose: "\u95DC\u9589 (Esc)",
+      helpCloseAria: "\u95DC\u9589\u64CD\u4F5C\u8AAA\u660E",
+      menuToggleLayout: "\u5207\u63DB\u7248\u9762\u8B8A\u66F4",
+      menuHelp: "\u986F\u793A\uFF0F\u96B1\u85CF\u64CD\u4F5C\u8AAA\u660E",
+      menuFaster: "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6",
+      menuSlower: "\u653E\u6162\u64AD\u653E\u901F\u5EA6",
+      menuResetSpeed: "\u91CD\u8A2D\u64AD\u653E\u901F\u5EA6",
+      "key.space": "\u7A7A\u767D\u9375",
+      "key.arrows": "\u2190 / \u2192",
+      "key.updown": "\u2191 / \u2193",
+      "key.numpad0": "\u6578\u5B57\u9375\u76E4 0",
+      "key.clickBlank": "\u9EDE\u64CA\u5361\u7247\u7A7A\u767D\u8655",
+      "key.question": "?",
+      "key.esc": "Esc",
+      "desc.space": "\u986F\u793A\u7B54\u6848\uFF0F\u6309\u4E0B\u9078\u4E2D\u7684\u8A55\u5206",
+      "desc.arrows": "\u5207\u63DB\u8A55\u5206\uFF08\u9810\u8A2D Good\uFF09",
+      "desc.updown": "\u52A0\u5FEB\uFF0F\u653E\u6162\u8A9E\u97F3\u901F\u5EA6",
+      "desc.numpad0": "\u4F9D\u5E8F\u91CD\u64AD\u6240\u6709\u97F3\u6A94",
+      "desc.clickBlank": "\u4F9D\u5E8F\u91CD\u64AD\u6240\u6709\u97F3\u6A94",
+      "desc.question": "\u986F\u793A\uFF0F\u96B1\u85CF\u6B64\u8AAA\u660E",
+      "desc.esc": "\u95DC\u9589\u6B64\u8AAA\u660E"
+    },
+    "zh-CN": {
+      layoutOn: "\u7248\u9762\uFF1A\u5F00",
+      layoutOff: "\u7248\u9762\uFF1A\u5173",
+      layoutTitle: "\u5207\u6362\u7248\u9762\u53D8\u66F4\uFF08\u8D34\u5408\u7A97\u53E3\u3001\u5DE6\u53F3\u5E76\u6392\uFF09",
+      speedLabel: "\u901F\u5EA6 {speed}",
+      slowerTitle: "\u653E\u6162\u64AD\u653E\u901F\u5EA6 (\u2193)",
+      fasterTitle: "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (\u2191)",
+      helpTitle: "\u64CD\u4F5C\u8BF4\u660E (?)",
+      helpHeading: "\u64CD\u4F5C\u8BF4\u660E",
+      helpClose: "\u5173\u95ED (Esc)",
+      helpCloseAria: "\u5173\u95ED\u64CD\u4F5C\u8BF4\u660E",
+      menuToggleLayout: "\u5207\u6362\u7248\u9762\u53D8\u66F4",
+      menuHelp: "\u663E\u793A\uFF0F\u9690\u85CF\u64CD\u4F5C\u8BF4\u660E",
+      menuFaster: "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6",
+      menuSlower: "\u653E\u6162\u64AD\u653E\u901F\u5EA6",
+      menuResetSpeed: "\u91CD\u7F6E\u64AD\u653E\u901F\u5EA6",
+      "key.space": "\u7A7A\u683C\u952E",
+      "key.arrows": "\u2190 / \u2192",
+      "key.updown": "\u2191 / \u2193",
+      "key.numpad0": "\u6570\u5B57\u952E\u76D8 0",
+      "key.clickBlank": "\u70B9\u51FB\u5361\u7247\u7A7A\u767D\u5904",
+      "key.question": "?",
+      "key.esc": "Esc",
+      "desc.space": "\u663E\u793A\u7B54\u6848\uFF0F\u6309\u4E0B\u9009\u4E2D\u7684\u8BC4\u5206",
+      "desc.arrows": "\u5207\u6362\u8BC4\u5206\uFF08\u9ED8\u8BA4 Good\uFF09",
+      "desc.updown": "\u52A0\u5FEB\uFF0F\u653E\u6162\u8BED\u97F3\u901F\u5EA6",
+      "desc.numpad0": "\u4F9D\u6B21\u91CD\u64AD\u6240\u6709\u97F3\u9891",
+      "desc.clickBlank": "\u4F9D\u6B21\u91CD\u64AD\u6240\u6709\u97F3\u9891",
+      "desc.question": "\u663E\u793A\uFF0F\u9690\u85CF\u6B64\u8BF4\u660E",
+      "desc.esc": "\u5173\u95ED\u6B64\u8BF4\u660E"
+    },
+    ja: {
+      layoutOn: "\u30EC\u30A4\u30A2\u30A6\u30C8\uFF1A\u30AA\u30F3",
+      layoutOff: "\u30EC\u30A4\u30A2\u30A6\u30C8\uFF1A\u30AA\u30D5",
+      layoutTitle: "\u30EC\u30A4\u30A2\u30A6\u30C8\u5909\u66F4\u306E\u5207\u308A\u66FF\u3048\uFF08\u753B\u9762\u306B\u5408\u308F\u305B\u308B\u30FB\u5DE6\u53F3\u306B\u4E26\u3079\u308B\uFF09",
+      speedLabel: "\u901F\u5EA6 {speed}",
+      slowerTitle: "\u518D\u751F\u3092\u9045\u304F\u3059\u308B (\u2193)",
+      fasterTitle: "\u518D\u751F\u3092\u901F\u304F\u3059\u308B (\u2191)",
+      helpTitle: "\u64CD\u4F5C\u8AAC\u660E (?)",
+      helpHeading: "\u64CD\u4F5C\u8AAC\u660E",
+      helpClose: "\u9589\u3058\u308B (Esc)",
+      helpCloseAria: "\u64CD\u4F5C\u8AAC\u660E\u3092\u9589\u3058\u308B",
+      menuToggleLayout: "\u30EC\u30A4\u30A2\u30A6\u30C8\u5909\u66F4\u3092\u5207\u308A\u66FF\u3048",
+      menuHelp: "\u64CD\u4F5C\u8AAC\u660E\u3092\u8868\u793A\uFF0F\u975E\u8868\u793A",
+      menuFaster: "\u518D\u751F\u3092\u901F\u304F\u3059\u308B",
+      menuSlower: "\u518D\u751F\u3092\u9045\u304F\u3059\u308B",
+      menuResetSpeed: "\u518D\u751F\u901F\u5EA6\u3092\u30EA\u30BB\u30C3\u30C8",
+      "key.space": "\u30B9\u30DA\u30FC\u30B9\u30AD\u30FC",
+      "key.arrows": "\u2190 / \u2192",
+      "key.updown": "\u2191 / \u2193",
+      "key.numpad0": "\u30C6\u30F3\u30AD\u30FC 0",
+      "key.clickBlank": "\u30AB\u30FC\u30C9\u306E\u7A7A\u767D\u3092\u30AF\u30EA\u30C3\u30AF",
+      "key.question": "?",
+      "key.esc": "Esc",
+      "desc.space": "\u7B54\u3048\u3092\u8868\u793A\uFF0F\u9078\u629E\u4E2D\u306E\u8A55\u4FA1\u3092\u62BC\u3059",
+      "desc.arrows": "\u8A55\u4FA1\u3092\u5207\u308A\u66FF\u3048\uFF08\u521D\u671F\u5024: Good\uFF09",
+      "desc.updown": "\u97F3\u58F0\u3092\u901F\u304F\uFF0F\u9045\u304F",
+      "desc.numpad0": "\u3059\u3079\u3066\u306E\u97F3\u58F0\u3092\u9806\u306B\u518D\u751F",
+      "desc.clickBlank": "\u3059\u3079\u3066\u306E\u97F3\u58F0\u3092\u9806\u306B\u518D\u751F",
+      "desc.question": "\u3053\u306E\u8AAC\u660E\u3092\u8868\u793A\uFF0F\u975E\u8868\u793A",
+      "desc.esc": "\u3053\u306E\u8AAC\u660E\u3092\u9589\u3058\u308B"
+    }
+  };
+  function resolveLocale(lang) {
+    const tag = String(lang != null ? lang : "").toLowerCase();
+    if (tag.startsWith("ja")) return "ja";
+    if (tag.startsWith("zh")) {
+      return /^zh-(cn|sg|hans)/.test(tag) ? "zh-CN" : "zh-TW";
+    }
+    return "en";
+  }
+  function createTranslator(locale) {
+    var _a;
+    const table = (_a = MESSAGES[locale]) != null ? _a : MESSAGES.en;
+    return (key, params = {}) => {
+      var _a2, _b;
+      const text = (_b = (_a2 = table[key]) != null ? _a2 : MESSAGES.en[key]) != null ? _b : key;
+      return text.replace(/\{(\w+)\}/g, (m, name) => name in params ? String(params[name]) : m);
+    };
+  }
+  function createI18n(win) {
+    var _a, _b;
+    const nav = win.navigator;
+    const locale = resolveLocale((_b = (_a = nav == null ? void 0 : nav.languages) == null ? void 0 : _a[0]) != null ? _b : nav == null ? void 0 : nav.language);
+    return { locale, t: createTranslator(locale) };
+  }
+  var defaultT = createTranslator("zh-TW");
+
   // src/help.js
   var HELP_ID = "baw-help";
   var HELP_CLOSE_ID = "baw-help-close";
-  var HELP_ITEMS = [
-    ["\u7A7A\u767D\u9375", "\u986F\u793A\u7B54\u6848\uFF0F\u6309\u4E0B\u9078\u4E2D\u7684\u8A55\u5206"],
-    ["\u2190 / \u2192", "\u5207\u63DB\u8A55\u5206\uFF08\u9810\u8A2D Good\uFF09"],
-    ["\u2191 / \u2193", "\u52A0\u5FEB\uFF0F\u653E\u6162\u8A9E\u97F3\u901F\u5EA6"],
-    ["\u6578\u5B57\u9375\u76E4 0", "\u4F9D\u5E8F\u91CD\u64AD\u6240\u6709\u97F3\u6A94"],
-    ["\u9EDE\u64CA\u5361\u7247\u7A7A\u767D\u8655", "\u4F9D\u5E8F\u91CD\u64AD\u6240\u6709\u97F3\u6A94"],
-    ["?", "\u986F\u793A\uFF0F\u96B1\u85CF\u6B64\u8AAA\u660E"],
-    ["Esc", "\u95DC\u9589\u6B64\u8AAA\u660E"]
-  ];
+  var HELP_ITEMS = ["space", "arrows", "updown", "numpad0", "clickBlank", "question", "esc"];
   function createHelp(doc, onChange = () => {
-  }) {
+  }, t = defaultT) {
     function card() {
       return doc.getElementById(HELP_ID);
     }
@@ -697,14 +841,14 @@
       const head = doc.createElement("div");
       head.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;";
       const title = doc.createElement("span");
-      title.textContent = "\u64CD\u4F5C\u8AAA\u660E";
+      title.textContent = t("helpHeading");
       title.style.cssText = "font-weight:bold;color:#111;";
       const close = doc.createElement("button");
       close.id = HELP_CLOSE_ID;
       close.type = "button";
       close.textContent = "\xD7";
-      close.title = "\u95DC\u9589 (Esc)";
-      close.setAttribute("aria-label", "\u95DC\u9589\u64CD\u4F5C\u8AAA\u660E");
+      close.title = t("helpClose");
+      close.setAttribute("aria-label", t("helpCloseAria"));
       close.style.cssText = "margin-left:16px;padding:0 8px;font:18px/1.4 sans-serif;color:#111;background:transparent;border:1px solid transparent;border-radius:4px;cursor:pointer;";
       close.addEventListener("click", () => {
         hide();
@@ -714,14 +858,14 @@
       el.appendChild(head);
       const grid = doc.createElement("div");
       grid.style.cssText = "display:grid;grid-template-columns:max-content auto;gap:4px 12px;align-items:center;";
-      for (const [key, text] of HELP_ITEMS) {
+      for (const id of HELP_ITEMS) {
         const k = doc.createElement("span");
-        k.textContent = key;
+        k.textContent = t(`key.${id}`);
         k.style.cssText = "padding:1px 8px;font:13px/1.6 monospace;color:#111;background:#e8e8e8;border:1px solid #888;border-radius:4px;text-align:center;";
-        const t = doc.createElement("span");
-        t.textContent = text;
-        t.style.cssText = "color:#111;";
-        grid.append(k, t);
+        const d = doc.createElement("span");
+        d.textContent = t(`desc.${id}`);
+        d.style.cssText = "color:#111;";
+        grid.append(k, d);
       }
       el.appendChild(grid);
       doc.body.appendChild(el);
@@ -868,6 +1012,8 @@
     return `${speed.toFixed(2).replace(/0$/, "")}x`;
   }
   function createToggleUi(doc, settings, opts = {}) {
+    var _a;
+    const t = (_a = opts.t) != null ? _a : defaultT;
     function makeButton(label, onClick, id) {
       const btn = doc.createElement("button");
       if (id) btn.id = id;
@@ -898,13 +1044,13 @@
           label,
           makeButton("\uFF0B", () => settings.stepSpeed(1))
         );
-        wrap.firstChild.title = "\u653E\u6162\u64AD\u653E\u901F\u5EA6 (\u2193)";
-        wrap.lastChild.title = "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (\u2191)";
+        wrap.firstChild.title = t("slowerTitle");
+        wrap.lastChild.title = t("fasterTitle");
         panel.appendChild(wrap);
       }
       if (opts.onHelp) {
         const help = makeButton("\uFF1F", () => opts.onHelp(), HELP_TOGGLE_ID);
-        help.title = "\u64CD\u4F5C\u8AAA\u660E (?)";
+        help.title = t("helpTitle");
         panel.appendChild(help);
       }
       doc.body.appendChild(panel);
@@ -913,23 +1059,23 @@
     function render(panel) {
       const toggle = panel.querySelector(`#${TOGGLE_ID}`);
       const on = settings.isLayoutEnabled();
-      const text = `\u7248\u9762\uFF1A${on ? "\u958B" : "\u95DC"}`;
+      const text = t(on ? "layoutOn" : "layoutOff");
       if (toggle.textContent !== text) toggle.textContent = text;
       toggle.setAttribute("aria-pressed", String(on));
-      toggle.title = "\u5207\u63DB\u7248\u9762\u8B8A\u66F4\uFF08\u8CBC\u9F4A\u8996\u7A97\u3001\u5DE6\u53F3\u4E26\u6392\uFF09";
+      toggle.title = t("layoutTitle");
       const helpBtn = panel.querySelector(`#${HELP_TOGGLE_ID}`);
       if (helpBtn && opts.isHelpOpen) helpBtn.setAttribute("aria-expanded", String(opts.isHelpOpen()));
       const label = panel.querySelector(`#${SPEED_LABEL_ID}`);
       if (label && settings.getSpeed) {
-        const speedText = `\u901F\u5EA6 ${formatSpeed(settings.getSpeed())}`;
+        const speedText = t("speedLabel", { speed: formatSpeed(settings.getSpeed()) });
         if (label.textContent !== speedText) label.textContent = speedText;
       }
     }
     function ensure() {
-      var _a;
+      var _a2;
       doc.documentElement.classList.toggle(LAYOUT_CLASS, settings.isLayoutEnabled());
       if (!doc.body) return null;
-      const panel = (_a = doc.getElementById(PANEL_ID)) != null ? _a : build();
+      const panel = (_a2 = doc.getElementById(PANEL_ID)) != null ? _a2 : build();
       render(panel);
       return doc.getElementById(TOGGLE_ID);
     }
@@ -950,11 +1096,13 @@
     const settings = createSettings(win);
     const speed = createSpeedController(doc, settings);
     speed.attach(win);
-    const help = createHelp(doc, () => toggleUi.ensure());
+    const { t } = createI18n(win);
+    const help = createHelp(doc, () => toggleUi.ensure(), t);
     help.attach(win);
     const toggleUi = createToggleUi(doc, settings, {
       onHelp: () => help.toggle(),
-      isHelpOpen: help.isOpen
+      isHelpOpen: help.isOpen,
+      t
     });
     toggleUi.ensure();
     let lastCardCounts = null;
@@ -977,11 +1125,11 @@
     settings.onChange(() => runProcess());
     settings.onSpeedChange(() => runProcess());
     if (typeof win.GM_registerMenuCommand === "function") {
-      win.GM_registerMenuCommand("\u5207\u63DB\u7248\u9762\u8B8A\u66F4 (Toggle layout)", () => settings.toggle());
-      win.GM_registerMenuCommand("\u986F\u793A\uFF0F\u96B1\u85CF\u64CD\u4F5C\u8AAA\u660E (Help)", () => help.toggle());
-      win.GM_registerMenuCommand("\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (Faster)", () => settings.stepSpeed(1));
-      win.GM_registerMenuCommand("\u653E\u6162\u64AD\u653E\u901F\u5EA6 (Slower)", () => settings.stepSpeed(-1));
-      win.GM_registerMenuCommand("\u91CD\u8A2D\u64AD\u653E\u901F\u5EA6 (Reset speed)", () => settings.setSpeed(1));
+      win.GM_registerMenuCommand(t("menuToggleLayout"), () => settings.toggle());
+      win.GM_registerMenuCommand(t("menuHelp"), () => help.toggle());
+      win.GM_registerMenuCommand(t("menuFaster"), () => settings.stepSpeed(1));
+      win.GM_registerMenuCommand(t("menuSlower"), () => settings.stepSpeed(-1));
+      win.GM_registerMenuCommand(t("menuResetSpeed"), () => settings.setSpeed(1));
     }
     if (doc.readyState === "loading") {
       doc.addEventListener("DOMContentLoaded", start);

@@ -90,3 +90,14 @@ describe('help button', () => {
     expect(btn.getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+describe('localized panel', () => {
+  it('uses the supplied translator', async () => {
+    const { createTranslator } = await import('../src/i18n.js');
+    localStorage.clear();
+    document.body.innerHTML = '';
+    createToggleUi(document, createSettings(window), { t: createTranslator('en') }).ensure();
+    expect(document.getElementById('baw-layout-toggle').textContent).toBe('Layout: On');
+    expect(document.getElementById('baw-speed-label').textContent).toBe('Speed 1.0x');
+  });
+});

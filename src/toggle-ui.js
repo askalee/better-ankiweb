@@ -1,3 +1,5 @@
+import { defaultT } from './i18n.js';
+
 export const TOGGLE_ID = 'baw-layout-toggle';
 export const PANEL_ID = 'baw-panel';
 export const SPEED_LABEL_ID = 'baw-speed-label';
@@ -23,9 +25,10 @@ export function formatSpeed(speed) {
  *   getSpeed?: () => number,
  *   stepSpeed?: (d: number) => void,
  * }} settings
- * @param {{ onHelp?: () => void, isHelpOpen?: () => boolean }} [opts]
+ * @param {{ onHelp?: () => void, isHelpOpen?: () => boolean, t?: (key: string, params?: Record<string, string | number>) => string }} [opts]
  */
 export function createToggleUi(doc, settings, opts = {}) {
+  const t = opts.t ?? defaultT;
   function makeButton(label, onClick, id) {
     const btn = doc.createElement('button');
     if (id) btn.id = id;
@@ -62,13 +65,13 @@ export function createToggleUi(doc, settings, opts = {}) {
         label,
         makeButton('\uff0b', () => settings.stepSpeed(1))
       );
-      wrap.firstChild.title = '放慢播放速度 (↓)';
-      wrap.lastChild.title = '加快播放速度 (↑)';
+      wrap.firstChild.title = t('slowerTitle');
+      wrap.lastChild.title = t('fasterTitle');
       panel.appendChild(wrap);
     }
     if (opts.onHelp) {
       const help = makeButton('？', () => opts.onHelp(), HELP_TOGGLE_ID);
-      help.title = '操作說明 (?)';
+      help.title = t('helpTitle');
       panel.appendChild(help);
     }
     doc.body.appendChild(panel);
@@ -78,17 +81,17 @@ export function createToggleUi(doc, settings, opts = {}) {
   function render(panel) {
     const toggle = panel.querySelector(`#${TOGGLE_ID}`);
     const on = settings.isLayoutEnabled();
-    const text = `版面：${on ? '開' : '關'}`;
+    const text = t(on ? 'layoutOn' : 'layoutOff');
     if (toggle.textContent !== text) toggle.textContent = text;
     toggle.setAttribute('aria-pressed', String(on));
-    toggle.title = '切換版面變更（貼齊視窗、左右並排）';
+    toggle.title = t('layoutTitle');
 
     const helpBtn = panel.querySelector(`#${HELP_TOGGLE_ID}`);
     if (helpBtn && opts.isHelpOpen) helpBtn.setAttribute('aria-expanded', String(opts.isHelpOpen()));
 
     const label = panel.querySelector(`#${SPEED_LABEL_ID}`);
     if (label && settings.getSpeed) {
-      const speedText = `速度 ${formatSpeed(settings.getSpeed())}`;
+      const speedText = t('speedLabel', { speed: formatSpeed(settings.getSpeed()) });
       if (label.textContent !== speedText) label.textContent = speedText;
     }
   }

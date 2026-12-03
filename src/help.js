@@ -1,23 +1,18 @@
 export const HELP_ID = 'baw-help';
 export const HELP_CLOSE_ID = 'baw-help-close';
 
-/** Single source of truth for the help card. */
-export const HELP_ITEMS = [
-  ['空白鍵', '顯示答案／按下選中的評分'],
-  ['← / →', '切換評分（預設 Good）'],
-  ['↑ / ↓', '加快／放慢語音速度'],
-  ['數字鍵盤 0', '依序重播所有音檔'],
-  ['點擊卡片空白處', '依序重播所有音檔'],
-  ['?', '顯示／隱藏此說明'],
-  ['Esc', '關閉此說明'],
-];
+import { defaultT } from './i18n.js';
+
+/** Row ids; labels come from the `key.*` / `desc.*` messages. */
+export const HELP_ITEMS = ['space', 'arrows', 'updown', 'numpad0', 'clickBlank', 'question', 'esc'];
 
 /**
  * Hidden-by-default floating help card.
  * @param {Document} doc
  * @param {() => void} [onChange] called after the card is shown or hidden
+ * @param {(key: string) => string} [t]
  */
-export function createHelp(doc, onChange = () => {}) {
+export function createHelp(doc, onChange = () => {}, t = defaultT) {
   /** @returns {HTMLElement | null} */
   function card() {
     return doc.getElementById(HELP_ID);
@@ -34,14 +29,14 @@ export function createHelp(doc, onChange = () => {}) {
     const head = doc.createElement('div');
     head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;';
     const title = doc.createElement('span');
-    title.textContent = '操作說明';
+    title.textContent = t('helpHeading');
     title.style.cssText = 'font-weight:bold;color:#111;';
     const close = doc.createElement('button');
     close.id = HELP_CLOSE_ID;
     close.type = 'button';
     close.textContent = '\u00d7';
-    close.title = '關閉 (Esc)';
-    close.setAttribute('aria-label', '關閉操作說明');
+    close.title = t('helpClose');
+    close.setAttribute('aria-label', t('helpCloseAria'));
     close.style.cssText =
       'margin-left:16px;padding:0 8px;font:18px/1.4 sans-serif;color:#111;background:transparent;' +
       'border:1px solid transparent;border-radius:4px;cursor:pointer;';
@@ -53,16 +48,16 @@ export function createHelp(doc, onChange = () => {}) {
     el.appendChild(head);
     const grid = doc.createElement('div');
     grid.style.cssText = 'display:grid;grid-template-columns:max-content auto;gap:4px 12px;align-items:center;';
-    for (const [key, text] of HELP_ITEMS) {
+    for (const id of HELP_ITEMS) {
       const k = doc.createElement('span');
-      k.textContent = key;
+      k.textContent = t(`key.${id}`);
       k.style.cssText =
         'padding:1px 8px;font:13px/1.6 monospace;color:#111;background:#e8e8e8;' +
         'border:1px solid #888;border-radius:4px;text-align:center;';
-      const t = doc.createElement('span');
-      t.textContent = text;
-      t.style.cssText = 'color:#111;';
-      grid.append(k, t);
+      const d = doc.createElement('span');
+      d.textContent = t(`desc.${id}`);
+      d.style.cssText = 'color:#111;';
+      grid.append(k, d);
     }
     el.appendChild(grid);
     doc.body.appendChild(el);

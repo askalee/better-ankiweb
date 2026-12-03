@@ -71,3 +71,13 @@ describe('close button', () => {
     expect(help.isOpen()).toBe(false);
   });
 });
+
+describe('localized help', () => {
+  it('renders in English and Japanese', async () => {
+    const { createTranslator } = await import('../src/i18n.js');
+    document.body.innerHTML = '';
+    expect(createHelp(document, undefined, createTranslator('en')).ensure().textContent).toContain('Numpad 0');
+    document.body.innerHTML = '';
+    expect(createHelp(document, undefined, createTranslator('ja')).ensure().textContent).toContain('テンキー 0');
+  });
+});
