@@ -1,6 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CSS, injectStyle } from '../src/css.js';
 
+describe('animation CSS', () => {
+  it('only plays animations when the user has not asked for reduced motion', () => {
+    const start = CSS.indexOf('@media (prefers-reduced-motion: no-preference)');
+    expect(start).toBeGreaterThan(-1);
+    expect(CSS.indexOf('animation:')).toBeGreaterThan(start);
+  });
+
+  it('animates only transform and opacity', () => {
+    const keyframes = CSS.match(/@keyframes baw-[\w-]+ \{[\s\S]*?\n    \}/g) ?? [];
+    expect(keyframes.length).toBe(3);
+    for (const block of keyframes) {
+      const props = [...block.matchAll(/([a-z-]+):/g)].map((m) => m[1]);
+      for (const prop of props) {
+        expect(['opacity', 'transform']).toContain(prop);
+      }
+    }
+  });
+});
+
 describe('injectStyle', () => {
   it('prefers GM_addStyle when available', () => {
     const GM_addStyle = vi.fn();

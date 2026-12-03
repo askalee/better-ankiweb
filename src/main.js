@@ -3,6 +3,7 @@ import { createAutoplayController } from './autoplay.js';
 import { processCard } from './process-card.js';
 import { bindQuizObserver } from './observer.js';
 import { createKeyboardController } from './keyboard.js';
+import { createAnimationController } from './animation.js';
 
 /**
  * Boot the AnkiWeb Study Fit to Viewport userscript.
@@ -18,6 +19,8 @@ export function boot(win = globalThis) {
   const keyboard = createKeyboardController(doc);
   keyboard.attach(win);
 
+  const animation = createAnimationController(doc);
+
   /** @type {string | null} */
   let lastCardCounts = null;
 
@@ -29,6 +32,7 @@ export function boot(win = globalThis) {
       onNewCardAudios: (word, sentence) => autoplay.autoplayCard(word, sentence),
     });
     lastCardCounts = result.lastCardCounts;
+    animation.update();
   }
 
   const { start } = bindQuizObserver(doc, runProcess);
@@ -39,5 +43,5 @@ export function boot(win = globalThis) {
     start();
   }
 
-  return { runProcess, autoplay, keyboard };
+  return { runProcess, autoplay, keyboard, animation };
 }

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.10.0
-// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons
+// @version      2.11.0
+// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations
 // @author       askalee
 // @match        https://ankiuser.net/study*
 // @run-at       document-start
@@ -37,6 +37,7 @@
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important; /* no horizontal scrollbar flash while a card slides in */
   }
   #ansarea-pad, #ansarea {
     flex: 0 0 auto !important;
@@ -49,6 +50,31 @@
     color: #000 !important;
     box-shadow: 0 0 0 4px rgba(245, 159, 0, 0.45) !important;
     transform: scale(1.06);
+  }
+
+  /* ---- Flip / card-change animations: transform + opacity only (GPU composited) ---- */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes baw-reveal {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes baw-card-in {
+      from { opacity: 0; transform: translateX(64px) scale(0.97); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes baw-ans-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .baw-reveal {
+      animation: baw-reveal 160ms ease-out both;
+    }
+    #qa.baw-card-in {
+      animation: baw-card-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    #ansarea.baw-ans-in {
+      animation: baw-ans-in 200ms ease-out both;
+    }
   }
 
   /* Force left-aligned text; override card templates that use text-align:center */
@@ -377,6 +403,70 @@
     };
   }
 
+  // src/animation.js
+  var REVEAL_CLASS = "baw-reveal";
+  var CARD_IN_CLASS = "baw-card-in";
+  var ANS_IN_CLASS = "baw-ans-in";
+  var RATING_COUNT2 = 4;
+  function prefersReducedMotion(doc) {
+    const view = doc.defaultView;
+    if (!view || typeof view.matchMedia !== "function") return false;
+    return view.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function play(el, className) {
+    if (el.classList.contains(className)) {
+      el.classList.remove(className);
+      void /** @type {HTMLElement} */
+      el.offsetWidth;
+    }
+    el.classList.add(className);
+    el.addEventListener("animationend", function onEnd(e) {
+      if (e.target !== el) return;
+      el.removeEventListener("animationend", onEnd);
+      el.classList.remove(className);
+    });
+  }
+  function readSide(doc) {
+    const count = doc.querySelectorAll("#ansarea button").length;
+    if (count === RATING_COUNT2) return "answer";
+    if (count === 1) return "question";
+    return "none";
+  }
+  function createAnimationController(doc) {
+    let lastSide = null;
+    function update() {
+      var _a;
+      const qa = doc.querySelector("#qa");
+      const side = readSide(doc);
+      const previous = lastSide;
+      if (side !== "none") lastSide = side;
+      if (!qa || side === "none" || previous === null || prefersReducedMotion(doc)) {
+        return { revealed: false, cardChanged: false };
+      }
+      const ansarea = doc.querySelector("#ansarea");
+      if (ansarea && previous !== side) play(ansarea, ANS_IN_CLASS);
+      if (previous === "question" && side === "answer") {
+        const answer = qa.querySelector("#answer");
+        if (answer) {
+          let el = answer;
+          while (el) {
+            play(el, REVEAL_CLASS);
+            el = el.nextElementSibling;
+          }
+        } else {
+          play((_a = qa.querySelector(":scope > .rwd-text-col")) != null ? _a : qa, REVEAL_CLASS);
+        }
+        return { revealed: true, cardChanged: false };
+      }
+      if (previous === "answer" && side === "question") {
+        play(qa, CARD_IN_CLASS);
+        return { revealed: false, cardChanged: true };
+      }
+      return { revealed: false, cardChanged: false };
+    }
+    return { update };
+  }
+
   // src/main.js
   function boot(win = globalThis) {
     const doc = win.document;
@@ -385,6 +475,7 @@
     autoplay.attachClickRetry(doc);
     const keyboard = createKeyboardController(doc);
     keyboard.attach(win);
+    const animation = createAnimationController(doc);
     let lastCardCounts = null;
     function runProcess() {
       keyboard.sync();
@@ -394,6 +485,7 @@
         onNewCardAudios: (word, sentence) => autoplay.autoplayCard(word, sentence)
       });
       lastCardCounts = result.lastCardCounts;
+      animation.update();
     }
     const { start } = bindQuizObserver(doc, runProcess);
     if (doc.readyState === "loading") {
@@ -401,7 +493,7 @@
     } else {
       start();
     }
-    return { runProcess, autoplay, keyboard };
+    return { runProcess, autoplay, keyboard, animation };
   }
 
   // src/entry.js

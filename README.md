@@ -31,6 +31,7 @@ https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-
   - `Space` presses the highlighted button: "Show Answer" on the question side, the selected rating on the answer side
   - The selected rating is highlighted (orange) and defaults to "Good"; `←` / `→` move it (no wrap-around)
   - The selection returns to "Good" on every new card
+- Lightweight animations: the answer fades in and rises slightly when revealed (160ms), and a new card slides in from the right with a slight scale-up (240ms), and the answer buttons fade in. Only `transform` and `opacity` are animated with CSS keyframes, and nothing is animated when the system asks for reduced motion
 
 ## Development
 

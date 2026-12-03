@@ -23,6 +23,7 @@ export const CSS = `
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important; /* no horizontal scrollbar flash while a card slides in */
   }
   #ansarea-pad, #ansarea {
     flex: 0 0 auto !important;
@@ -35,6 +36,31 @@ export const CSS = `
     color: #000 !important;
     box-shadow: 0 0 0 4px rgba(245, 159, 0, 0.45) !important;
     transform: scale(1.06);
+  }
+
+  /* ---- Flip / card-change animations: transform + opacity only (GPU composited) ---- */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes baw-reveal {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes baw-card-in {
+      from { opacity: 0; transform: translateX(64px) scale(0.97); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes baw-ans-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .baw-reveal {
+      animation: baw-reveal 160ms ease-out both;
+    }
+    #qa.baw-card-in {
+      animation: baw-card-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    #ansarea.baw-ans-in {
+      animation: baw-ans-in 200ms ease-out both;
+    }
   }
 
   /* Force left-aligned text; override card templates that use text-align:center */

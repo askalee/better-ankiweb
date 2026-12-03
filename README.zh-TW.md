@@ -31,6 +31,7 @@ https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-
   - `空白鍵` 按下目前高亮的按鈕：題目面為「Show Answer」，答案面為選中的評分
   - 選中的評分會以橘色高亮，預設為「Good」；`←` / `→` 切換（不環繞）
   - 每次換卡後選項都會回到「Good」
+- 輕量動畫：顯示答案時答案區淡入並微微上滑（160ms），換卡時新卡由右側滑入並微微放大（240ms），評分按鈕區同步淡入。只用 CSS keyframes 動 `transform` 與 `opacity`，系統開啟「減少動態效果」時完全不播放
 
 ## 開發
 
