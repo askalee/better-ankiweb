@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.13.0
+// @version      2.13.1
 // @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes; click blank card space or press numpad 0 to replay all audio in order
 // @author       askalee
 // @match        https://ankiuser.net/study*
@@ -419,6 +419,16 @@
       e.preventDefault();
       e.stopImmediatePropagation();
     }
+    function onFocusIn(e) {
+      const el = (
+        /** @type {HTMLElement | null} */
+        e.target
+      );
+      if (!el || typeof el.matches !== "function" || !el.matches("audio, video")) return;
+      setTimeout(() => {
+        if (doc.activeElement === el) el.blur();
+      }, 0);
+    }
     function attach(target = ((_a) => (_a = doc.defaultView) != null ? _a : doc)()) {
       target.addEventListener(
         "keydown",
@@ -430,6 +440,12 @@
         "keyup",
         /** @type {EventListener} */
         onKeyUp,
+        true
+      );
+      target.addEventListener(
+        "focusin",
+        /** @type {EventListener} */
+        onFocusIn,
         true
       );
     }
@@ -444,6 +460,12 @@
         "keyup",
         /** @type {EventListener} */
         onKeyUp,
+        true
+      );
+      target.removeEventListener(
+        "focusin",
+        /** @type {EventListener} */
+        onFocusIn,
         true
       );
     }

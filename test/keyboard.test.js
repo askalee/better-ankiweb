@@ -199,4 +199,32 @@ describe('createKeyboardController', () => {
     const event = press(' ');
     expect(event.defaultPrevented).toBe(false);
   });
+
+  it('drops focus from a native audio control so Space/arrows reach the page', () => {
+    vi.useFakeTimers();
+    try {
+      const audio = document.createElement('audio');
+      audio.setAttribute('tabindex', '0');
+      document.body.appendChild(audio);
+      audio.focus();
+      expect(document.activeElement).toBe(audio);
+      vi.runAllTimers();
+      expect(document.activeElement).not.toBe(audio);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves focus on other elements alone', () => {
+    vi.useFakeTimers();
+    try {
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      input.focus();
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(input);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

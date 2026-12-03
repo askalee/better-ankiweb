@@ -116,16 +116,32 @@ export function createKeyboardController(doc) {
     e.stopImmediatePropagation();
   }
 
+  /**
+   * Focus on a native <audio>/<video> control makes Chrome keep Space and the
+   * arrow keys for the media controls, so our handler never sees them. Drop
+   * that focus right after it lands (playback is unaffected).
+   * @param {FocusEvent} e
+   */
+  function onFocusIn(e) {
+    const el = /** @type {HTMLElement | null} */ (e.target);
+    if (!el || typeof el.matches !== 'function' || !el.matches('audio, video')) return;
+    setTimeout(() => {
+      if (doc.activeElement === el) el.blur();
+    }, 0);
+  }
+
   /** @param {Window | Document} [target] */
   function attach(target = doc.defaultView ?? doc) {
     target.addEventListener('keydown', /** @type {EventListener} */ (onKeyDown), true);
     target.addEventListener('keyup', /** @type {EventListener} */ (onKeyUp), true);
+    target.addEventListener('focusin', /** @type {EventListener} */ (onFocusIn), true);
   }
 
   /** @param {Window | Document} [target] */
   function detach(target = doc.defaultView ?? doc) {
     target.removeEventListener('keydown', /** @type {EventListener} */ (onKeyDown), true);
     target.removeEventListener('keyup', /** @type {EventListener} */ (onKeyUp), true);
+    target.removeEventListener('focusin', /** @type {EventListener} */ (onFocusIn), true);
   }
 
   return {

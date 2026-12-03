@@ -1,6 +1,6 @@
 {
   "name": "better-ankiweb",
-  "version": "2.13.0",
+  "version": "2.13.1",
   "description": "Tampermonkey userscript: AnkiWeb Study Fit to Viewport (RWD)",
   "private": true,
   "type": "module",
