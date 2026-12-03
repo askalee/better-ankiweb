@@ -28,6 +28,15 @@ export const CSS = `
     flex: 0 0 auto !important;
   }
 
+  /* Keyboard-selected answer button (Space acts on it; Left/Right move it) */
+  #ansarea button.baw-selected {
+    background-color: #f59f00 !important;
+    border-color: #b36b00 !important;
+    color: #000 !important;
+    box-shadow: 0 0 0 4px rgba(245, 159, 0, 0.45) !important;
+    transform: scale(1.06);
+  }
+
   /* Force left-aligned text; override card templates that use text-align:center */
   #qa .rwd-text-col,
   #qa .rwd-text-col * {

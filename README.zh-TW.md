@@ -27,6 +27,10 @@ https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-
 - 顯示答案後自動捲到 `#qa_box` 底部
 - 換卡時依序自動播放「單字發音 → 例句發音」
 - 若被瀏覽器自動播放政策擋住，第一次點擊頁面後會補播
+- 不依賴 DOM focus 的鍵盤操作（用滑鼠點頁面其他地方也不會失效）：
+  - `空白鍵` 按下目前高亮的按鈕：題目面為「Show Answer」，答案面為選中的評分
+  - 選中的評分會以橘色高亮，預設為「Good」；`←` / `→` 切換（不環繞）
+  - 每次換卡後選項都會回到「Good」
 
 ## 開發
 

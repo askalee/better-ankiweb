@@ -27,6 +27,10 @@ https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-
 - After revealing the answer, auto-scroll `#qa_box` to the bottom
 - On a new card, autoplay word audio then sentence audio
 - If the browser blocks autoplay, the first click on the page retries playback
+- Keyboard control that does not depend on DOM focus (clicking elsewhere on the page no longer breaks it):
+  - `Space` presses the highlighted button: "Show Answer" on the question side, the selected rating on the answer side
+  - The selected rating is highlighted (orange) and defaults to "Good"; `←` / `→` move it (no wrap-around)
+  - The selection returns to "Good" on every new card
 
 ## Development
 

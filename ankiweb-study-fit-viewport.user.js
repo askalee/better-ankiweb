@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.9.0
-// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay
+// @version      2.10.0
+// @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons
 // @author       askalee
 // @match        https://ankiuser.net/study*
 // @run-at       document-start
@@ -40,6 +40,15 @@
   }
   #ansarea-pad, #ansarea {
     flex: 0 0 auto !important;
+  }
+
+  /* Keyboard-selected answer button (Space acts on it; Left/Right move it) */
+  #ansarea button.baw-selected {
+    background-color: #f59f00 !important;
+    border-color: #b36b00 !important;
+    color: #000 !important;
+    box-shadow: 0 0 0 4px rgba(245, 159, 0, 0.45) !important;
+    transform: scale(1.06);
   }
 
   /* Force left-aligned text; override card templates that use text-align:center */
@@ -251,14 +260,134 @@
     return { observer, observe, start };
   }
 
+  // src/keyboard.js
+  var SELECTED_CLASS = "baw-selected";
+  var DEFAULT_RATING_INDEX = 2;
+  var RATING_COUNT = 4;
+  function isEditable(target) {
+    const el = (
+      /** @type {HTMLElement | null} */
+      target
+    );
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (el.isContentEditable) return true;
+    const attr = el.getAttribute && el.getAttribute("contenteditable");
+    return attr !== null && attr !== void 0 && attr !== "false";
+  }
+  function createKeyboardController(doc) {
+    let selectedIndex = DEFAULT_RATING_INDEX;
+    let mode = "none";
+    function getButtons() {
+      return Array.from(doc.querySelectorAll("#ansarea button"));
+    }
+    function sync() {
+      const buttons = getButtons();
+      let next = "none";
+      if (buttons.length === RATING_COUNT) next = "answer";
+      else if (buttons.length === 1) next = "question";
+      if (next !== "answer" || mode !== "answer") {
+        selectedIndex = DEFAULT_RATING_INDEX;
+      }
+      mode = next;
+      const active = next === "answer" ? selectedIndex : next === "question" ? 0 : -1;
+      buttons.forEach((button, i) => {
+        button.classList.toggle(SELECTED_CLASS, i === active);
+      });
+    }
+    function currentButton() {
+      var _a, _b;
+      const buttons = getButtons();
+      if (mode === "answer") return (_a = buttons[selectedIndex]) != null ? _a : null;
+      if (mode === "question") return (_b = buttons[0]) != null ? _b : null;
+      return null;
+    }
+    function shouldIgnore(e) {
+      return e.ctrlKey || e.altKey || e.metaKey || isEditable(e.target);
+    }
+    function isSpace(e) {
+      return e.key === " " || e.code === "Space";
+    }
+    function onKeyDown(e) {
+      var _a;
+      if (shouldIgnore(e)) return;
+      const space = isSpace(e);
+      const left = e.key === "ArrowLeft";
+      const right = e.key === "ArrowRight";
+      if (!space && !left && !right) return;
+      sync();
+      if (mode === "none") return;
+      if (space) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        (_a = currentButton()) == null ? void 0 : _a.click();
+        return;
+      }
+      if (mode !== "answer") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const delta = left ? -1 : 1;
+      selectedIndex = Math.min(RATING_COUNT - 1, Math.max(0, selectedIndex + delta));
+      sync();
+    }
+    function onKeyUp(e) {
+      if (shouldIgnore(e) || !isSpace(e)) return;
+      if (getButtons().length === 0) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    function attach(target = ((_a) => (_a = doc.defaultView) != null ? _a : doc)()) {
+      target.addEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+      target.addEventListener(
+        "keyup",
+        /** @type {EventListener} */
+        onKeyUp,
+        true
+      );
+    }
+    function detach(target = ((_b) => (_b = doc.defaultView) != null ? _b : doc)()) {
+      target.removeEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+      target.removeEventListener(
+        "keyup",
+        /** @type {EventListener} */
+        onKeyUp,
+        true
+      );
+    }
+    return {
+      sync,
+      attach,
+      detach,
+      onKeyDown,
+      onKeyUp,
+      getSelectedIndex: () => selectedIndex,
+      getMode: () => mode
+    };
+  }
+
   // src/main.js
   function boot(win = globalThis) {
     const doc = win.document;
     injectStyle(win);
     const autoplay = createAutoplayController();
     autoplay.attachClickRetry(doc);
+    const keyboard = createKeyboardController(doc);
+    keyboard.attach(win);
     let lastCardCounts = null;
     function runProcess() {
+      keyboard.sync();
       const result = processCard({
         root: doc,
         lastCardCounts,
@@ -272,7 +401,7 @@
     } else {
       start();
     }
-    return { runProcess, autoplay };
+    return { runProcess, autoplay, keyboard };
   }
 
   // src/entry.js
