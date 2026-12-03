@@ -1,6 +1,7 @@
 export const TOGGLE_ID = 'baw-layout-toggle';
 export const PANEL_ID = 'baw-panel';
 export const SPEED_LABEL_ID = 'baw-speed-label';
+export const HELP_TOGGLE_ID = 'baw-help-toggle';
 export const LAYOUT_CLASS = 'baw-layout';
 
 const BUTTON_CSS =
@@ -22,8 +23,9 @@ export function formatSpeed(speed) {
  *   getSpeed?: () => number,
  *   stepSpeed?: (d: number) => void,
  * }} settings
+ * @param {{ onHelp?: () => void, isHelpOpen?: () => boolean }} [opts]
  */
-export function createToggleUi(doc, settings) {
+export function createToggleUi(doc, settings, opts = {}) {
   function makeButton(label, onClick, id) {
     const btn = doc.createElement('button');
     if (id) btn.id = id;
@@ -64,6 +66,11 @@ export function createToggleUi(doc, settings) {
       wrap.lastChild.title = '加快播放速度 (↑)';
       panel.appendChild(wrap);
     }
+    if (opts.onHelp) {
+      const help = makeButton('？', () => opts.onHelp(), HELP_TOGGLE_ID);
+      help.title = '操作說明 (?)';
+      panel.appendChild(help);
+    }
     doc.body.appendChild(panel);
     return panel;
   }
@@ -75,6 +82,9 @@ export function createToggleUi(doc, settings) {
     if (toggle.textContent !== text) toggle.textContent = text;
     toggle.setAttribute('aria-pressed', String(on));
     toggle.title = '切換版面變更（貼齊視窗、左右並排）';
+
+    const helpBtn = panel.querySelector(`#${HELP_TOGGLE_ID}`);
+    if (helpBtn && opts.isHelpOpen) helpBtn.setAttribute('aria-expanded', String(opts.isHelpOpen()));
 
     const label = panel.querySelector(`#${SPEED_LABEL_ID}`);
     if (label && settings.getSpeed) {

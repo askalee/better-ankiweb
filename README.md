@@ -33,6 +33,7 @@ https://raw.githubusercontent.com/askalee/better-ankiweb/main/ankiweb-study-fit-
   - The selection returns to "Good" on every new card
 - Replay all audio on the card, in order: click blank space in the card area (not links, buttons, images or selected text) or press numpad `0`. Triggering again restarts from the first audio
 - Audio playback speed 0.5x–2.0x in 0.25 steps (pitch preserved): `↑` faster, `↓` slower (these keys no longer scroll the card area), or use the −/＋ buttons in the bottom-right panel or the Tampermonkey menu. Applies to autoplay, replay and manual play, and is remembered
+- Help card (hidden by default): click the "？" button in the bottom-right panel or press `?` to list all keyboard/mouse operations; `Esc` closes it
 - Layout switch: a small "版面：開/關" button (bottom-right) and a Tampermonkey menu command turn all layout changes (and the animations that depend on them) on or off instantly; the choice is remembered. Keyboard control and autoplay stay active either way
 - Lightweight animations: the answer fades in and rises slightly when revealed (160ms), and a new card slides in from the right with a slight scale-up (240ms), and the answer buttons fade in. Only `transform` and `opacity` are animated with CSS keyframes, and nothing is animated when the system asks for reduced motion
 

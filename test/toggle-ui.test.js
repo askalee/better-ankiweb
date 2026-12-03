@@ -63,3 +63,30 @@ describe('speed controls in the panel', () => {
     expect(document.querySelectorAll('#baw-layout-toggle').length).toBe(1);
   });
 });
+
+describe('help button', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = '';
+  });
+
+  it('is absent without onHelp', () => {
+    createToggleUi(document, createSettings(window)).ensure();
+    expect(document.getElementById('baw-help-toggle')).toBeNull();
+  });
+
+  it('calls onHelp on click and mirrors aria-expanded', () => {
+    let open = false;
+    const ui = createToggleUi(document, createSettings(window), {
+      onHelp: () => (open = !open),
+      isHelpOpen: () => open,
+    });
+    ui.ensure();
+    const btn = document.getElementById('baw-help-toggle');
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    btn.click();
+    ui.ensure();
+    expect(open).toBe(true);
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+  });
+});

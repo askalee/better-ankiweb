@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AnkiWeb Study - Fit to Viewport (RWD)
 // @namespace    local.ankiweb.fit-viewport
-// @version      2.14.0
+// @version      2.15.0
 // @description  Fit AnkiWeb study into the viewport; side-by-side image/text on wide screens; auto-scroll after reveal; autoplay word then sentence audio; fixes missed card-change detection/autoplay; focus-independent Space and Left/Right keyboard control of the answer buttons; lightweight flip and card-change animations; on/off switch for the layout changes; click blank card space or press numpad 0 to replay all audio in order; audio playback speed (Up/Down keys, panel, menu)
 // @author       askalee
 // @match        https://ankiuser.net/study*
@@ -672,6 +672,121 @@
     return { apply, attach, detach, onKeyDown };
   }
 
+  // src/help.js
+  var HELP_ID = "baw-help";
+  var HELP_CLOSE_ID = "baw-help-close";
+  var HELP_ITEMS = [
+    ["\u7A7A\u767D\u9375", "\u986F\u793A\u7B54\u6848\uFF0F\u6309\u4E0B\u9078\u4E2D\u7684\u8A55\u5206"],
+    ["\u2190 / \u2192", "\u5207\u63DB\u8A55\u5206\uFF08\u9810\u8A2D Good\uFF09"],
+    ["\u2191 / \u2193", "\u52A0\u5FEB\uFF0F\u653E\u6162\u8A9E\u97F3\u901F\u5EA6"],
+    ["\u6578\u5B57\u9375\u76E4 0", "\u4F9D\u5E8F\u91CD\u64AD\u6240\u6709\u97F3\u6A94"],
+    ["\u9EDE\u64CA\u5361\u7247\u7A7A\u767D\u8655", "\u4F9D\u5E8F\u91CD\u64AD\u6240\u6709\u97F3\u6A94"],
+    ["?", "\u986F\u793A\uFF0F\u96B1\u85CF\u6B64\u8AAA\u660E"],
+    ["Esc", "\u95DC\u9589\u6B64\u8AAA\u660E"]
+  ];
+  function createHelp(doc, onChange = () => {
+  }) {
+    function card() {
+      return doc.getElementById(HELP_ID);
+    }
+    function build() {
+      const el = doc.createElement("div");
+      el.id = HELP_ID;
+      el.hidden = true;
+      el.style.cssText = "position:fixed;right:8px;bottom:44px;z-index:2147483647;padding:8px 12px;font:13px/1.7 sans-serif;color:#111;background:#fff;border:1px solid #999;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.2);";
+      const head = doc.createElement("div");
+      head.style.cssText = "display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;";
+      const title = doc.createElement("span");
+      title.textContent = "\u64CD\u4F5C\u8AAA\u660E";
+      title.style.cssText = "font-weight:bold;color:#111;";
+      const close = doc.createElement("button");
+      close.id = HELP_CLOSE_ID;
+      close.type = "button";
+      close.textContent = "\xD7";
+      close.title = "\u95DC\u9589 (Esc)";
+      close.setAttribute("aria-label", "\u95DC\u9589\u64CD\u4F5C\u8AAA\u660E");
+      close.style.cssText = "margin-left:16px;padding:0 8px;font:18px/1.4 sans-serif;color:#111;background:transparent;border:1px solid transparent;border-radius:4px;cursor:pointer;";
+      close.addEventListener("click", () => {
+        hide();
+        close.blur();
+      });
+      head.append(title, close);
+      el.appendChild(head);
+      const grid = doc.createElement("div");
+      grid.style.cssText = "display:grid;grid-template-columns:max-content auto;gap:4px 12px;align-items:center;";
+      for (const [key, text] of HELP_ITEMS) {
+        const k = doc.createElement("span");
+        k.textContent = key;
+        k.style.cssText = "padding:1px 8px;font:13px/1.6 monospace;color:#111;background:#e8e8e8;border:1px solid #888;border-radius:4px;text-align:center;";
+        const t = doc.createElement("span");
+        t.textContent = text;
+        t.style.cssText = "color:#111;";
+        grid.append(k, t);
+      }
+      el.appendChild(grid);
+      doc.body.appendChild(el);
+      return el;
+    }
+    function ensure() {
+      var _a;
+      if (!doc.body) return null;
+      return (_a = card()) != null ? _a : build();
+    }
+    function isOpen() {
+      const el = card();
+      return !!el && !el.hidden;
+    }
+    function toggle() {
+      const el = ensure();
+      if (el) el.hidden = !el.hidden;
+      onChange();
+    }
+    function hide() {
+      const el = card();
+      if (el) el.hidden = true;
+      onChange();
+    }
+    function onKeyDown(e) {
+      var _a;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const el = (
+        /** @type {HTMLElement | null} */
+        e.target
+      );
+      if (el && (((_a = el.closest) == null ? void 0 : _a.call(el, "input, textarea, select, [contenteditable]")) || el.isContentEditable)) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        if (!e.repeat) toggle();
+      } else if (e.key === "Escape" && isOpen()) {
+        e.preventDefault();
+        hide();
+      }
+    }
+    function attach(target = (
+      /** @type {Window} */
+      doc.defaultView
+    )) {
+      target.addEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+    }
+    function detach(target = (
+      /** @type {Window} */
+      doc.defaultView
+    )) {
+      target.removeEventListener(
+        "keydown",
+        /** @type {EventListener} */
+        onKeyDown,
+        true
+      );
+    }
+    return { ensure, toggle, hide, isOpen, onKeyDown, attach, detach };
+  }
+
   // src/settings.js
   var LAYOUT_KEY = "baw-layout-enabled";
   var SPEED_KEY = "baw-speed";
@@ -746,12 +861,13 @@
   var TOGGLE_ID = "baw-layout-toggle";
   var PANEL_ID = "baw-panel";
   var SPEED_LABEL_ID = "baw-speed-label";
+  var HELP_TOGGLE_ID = "baw-help-toggle";
   var LAYOUT_CLASS = "baw-layout";
   var BUTTON_CSS = "padding:2px 8px;font:12px/1.6 sans-serif;border:1px solid #999;border-radius:4px;background:rgba(255,255,255,.85);color:#333;cursor:pointer;";
   function formatSpeed(speed) {
     return `${speed.toFixed(2).replace(/0$/, "")}x`;
   }
-  function createToggleUi(doc, settings) {
+  function createToggleUi(doc, settings, opts = {}) {
     function makeButton(label, onClick, id) {
       const btn = doc.createElement("button");
       if (id) btn.id = id;
@@ -786,6 +902,11 @@
         wrap.lastChild.title = "\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (\u2191)";
         panel.appendChild(wrap);
       }
+      if (opts.onHelp) {
+        const help = makeButton("\uFF1F", () => opts.onHelp(), HELP_TOGGLE_ID);
+        help.title = "\u64CD\u4F5C\u8AAA\u660E (?)";
+        panel.appendChild(help);
+      }
       doc.body.appendChild(panel);
       return panel;
     }
@@ -796,6 +917,8 @@
       if (toggle.textContent !== text) toggle.textContent = text;
       toggle.setAttribute("aria-pressed", String(on));
       toggle.title = "\u5207\u63DB\u7248\u9762\u8B8A\u66F4\uFF08\u8CBC\u9F4A\u8996\u7A97\u3001\u5DE6\u53F3\u4E26\u6392\uFF09";
+      const helpBtn = panel.querySelector(`#${HELP_TOGGLE_ID}`);
+      if (helpBtn && opts.isHelpOpen) helpBtn.setAttribute("aria-expanded", String(opts.isHelpOpen()));
       const label = panel.querySelector(`#${SPEED_LABEL_ID}`);
       if (label && settings.getSpeed) {
         const speedText = `\u901F\u5EA6 ${formatSpeed(settings.getSpeed())}`;
@@ -827,10 +950,16 @@
     const settings = createSettings(win);
     const speed = createSpeedController(doc, settings);
     speed.attach(win);
-    const toggleUi = createToggleUi(doc, settings);
+    const help = createHelp(doc, () => toggleUi.ensure());
+    help.attach(win);
+    const toggleUi = createToggleUi(doc, settings, {
+      onHelp: () => help.toggle(),
+      isHelpOpen: help.isOpen
+    });
     toggleUi.ensure();
     let lastCardCounts = null;
     function runProcess() {
+      help.ensure();
       toggleUi.ensure();
       speed.apply();
       keyboard.sync();
@@ -849,6 +978,7 @@
     settings.onSpeedChange(() => runProcess());
     if (typeof win.GM_registerMenuCommand === "function") {
       win.GM_registerMenuCommand("\u5207\u63DB\u7248\u9762\u8B8A\u66F4 (Toggle layout)", () => settings.toggle());
+      win.GM_registerMenuCommand("\u986F\u793A\uFF0F\u96B1\u85CF\u64CD\u4F5C\u8AAA\u660E (Help)", () => help.toggle());
       win.GM_registerMenuCommand("\u52A0\u5FEB\u64AD\u653E\u901F\u5EA6 (Faster)", () => settings.stepSpeed(1));
       win.GM_registerMenuCommand("\u653E\u6162\u64AD\u653E\u901F\u5EA6 (Slower)", () => settings.stepSpeed(-1));
       win.GM_registerMenuCommand("\u91CD\u8A2D\u64AD\u653E\u901F\u5EA6 (Reset speed)", () => settings.setSpeed(1));
@@ -858,7 +988,7 @@
     } else {
       start();
     }
-    return { runProcess, autoplay, keyboard, animation, settings, replay, speed };
+    return { runProcess, autoplay, keyboard, animation, settings, replay, speed, help };
   }
 
   // src/entry.js
